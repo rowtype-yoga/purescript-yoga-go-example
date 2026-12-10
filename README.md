@@ -183,5 +183,5 @@ docker compose up -d       # Jaeger at http://localhost:16686, OTLP on :4318
 
 ## Before publishing
 
-The `extraPackages` take Mog (mog, mog-slog, mog-layer), yoga-go-http-om and prospero from local paths. They go back to git
+The `extraPackages` take Mog (mog, mog-slog, mog-layer), yoga-http-mog and prospero from local paths. They go back to git
 tags once those are released.

@@ -35,7 +35,7 @@
             "refs",
             "strings",
             "variant",
-            "yoga-go-http-om",
+            "yoga-http-mog",
             "yoga-http-api",
             "yoga-json",
             "yoga-sql-types"
@@ -712,14 +712,14 @@
             "type-equality",
             "variant",
             "yoga-connect",
-            "yoga-go-http-om",
+            "yoga-http-mog",
             "yoga-protobuf",
             "yoga-strom-io"
           ]
         },
         "yoga-format": "1.0.0",
-        "yoga-go-http-om": {
-          "git": "https://github.com/rowtype-yoga/purescript-yoga-go-http-om.git",
+        "yoga-http-mog": {
+          "git": "https://github.com/rowtype-yoga/purescript-yoga-http-mog.git",
           "ref": "v0.4.1",
           "dependencies": [
             "aff",
@@ -889,7 +889,7 @@
             "prelude",
             "transformers",
             "variant",
-            "yoga-go-http-om",
+            "yoga-http-mog",
             "yoga-json",
             "yoga-postgres",
             "yoga-postgres-io",
@@ -962,7 +962,7 @@
             "transformers",
             "tuples",
             "variant",
-            "yoga-go-http-om"
+            "yoga-http-mog"
           ]
         },
         "yoga-tree": "1.0.0"
@@ -1037,7 +1037,7 @@
           "yoga-json"
         ]
       },
-      "yoga-go-http-om": {
+      "yoga-http-mog": {
         "path": "/Users/mark/Developer/purescript-yoga-go-http-om-ws-mog"
       }
     }
@@ -2391,7 +2391,7 @@
         "prospero",
         "record",
         "refs",
-        "yoga-go-http-om",
+        "yoga-http-mog",
         "yoga-json",
         "yoga-om"
       ]
@@ -2868,7 +2868,7 @@
         "yoga-json"
       ]
     },
-    "yoga-go-http-om": {
+    "yoga-http-mog": {
       "type": "local",
       "path": "/Users/mark/Developer/purescript-yoga-go-http-om-ws-mog",
       "dependencies": [

@@ -37,8 +37,8 @@ import Mog (Mog, ask, liftEffect, liftIO)
 import Mog.Layer (MogLayer, backgroundContextLayer, layer, runLayers, wireLayers)
 import Mog.Slog (logInfo)
 import Prospero.GoHTTP (serveGraphQL)
-import Yoga.Go.HTTP.Om (Host(..), Port(..), addTakeOver, close, createServer, defaultServerOptions, listen, registerAPIWith, useMiddleware)
-import Yoga.Go.HTTP.Om.Telemetry (tracing)
+import Yoga.HTTP.Mog (Host(..), Port(..), addTakeOver, close, createServer, defaultServerOptions, listen, registerAPIWith, useMiddleware)
+import Yoga.HTTP.Mog.Telemetry (tracing)
 
 main :: Effect Unit
 main = launchIO_ do

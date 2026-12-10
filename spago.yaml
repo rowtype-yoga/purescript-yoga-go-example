@@ -30,7 +30,7 @@ package:
     - prospero-go
     - refs
     - strings
-    - yoga-go-http-om
+    - yoga-http-mog
     - yoga-http-api
     - yoga-json
     - variant
@@ -47,14 +47,14 @@ workspace:
   packageSet:
     url: https://raw.githubusercontent.com/rowtype-yoga/purescript-go-package-sets/7e986e5e1d732b97d23abba975f47c5b955a238a/packages.json
   extraPackages:
-    # Local until Mog, yoga-go-http-om v0.5.0 and prospero are published.
+    # Local until Mog, yoga-http-mog v0.5.0 and prospero are published.
     mog:
       path: /Users/mark/Developer/purescript-mog/packages/mog
     mog-slog:
       path: /Users/mark/Developer/purescript-mog/packages/mog-slog
     mog-layer:
       path: /Users/mark/Developer/purescript-mog/packages/mog-layer
-    yoga-go-http-om:
+    yoga-http-mog:
       path: /Users/mark/Developer/purescript-yoga-go-http-om-ws-mog
     prospero:
       path: /Users/mark/Developer/purescript-prospero-ws-go

@@ -24,9 +24,9 @@ import Go.Database.SQL as SQL
 import Go.JWT (Token(..), Verified)
 import Go.Log.Slog (Logger)
 import Mog (ask, catch, liftEffect, liftIO)
-import Yoga.Go.HTTP.Om (Handler, handle, reject, respond)
-import Yoga.Go.HTTP.Om.Bearer (authenticated)
-import Yoga.Go.HTTP.Om.Route (GET, POST, Route)
+import Yoga.HTTP.Mog (Handler, handle, reject, respond)
+import Yoga.HTTP.Mog.Bearer (authenticated)
+import Yoga.HTTP.Mog.Route (GET, POST, Route)
 import Yoga.HTTP.API.Path (type (/), type (:))
 import Yoga.HTTP.API.Route.Encoding (JSON)
 
