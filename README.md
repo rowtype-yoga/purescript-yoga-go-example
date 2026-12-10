@@ -26,14 +26,18 @@ curl localhost:8080/metrics
 
 ### Main: wiring
 
-`Main` says what the service is made of and lets `wireLayers` work out the order: the config
-first, then everything that reads it.
+Everything is `Mog`, from the first layer to the last request; there is no `Aff`. `Main` lists the
+layers the service is made of, and `wireLayers` builds them in the order their needs ask for, each
+once:
 
 ```purescript
-main = launchAff_ (withScoped serviceLayers serve)
+main = launchIO_ do
+  outcome <- runLayers serviceLayers serve
+  outcome # either reportFailure pure
   where
   serviceLayers = wireLayers
     { config: configLayer
+    , goContext: backgroundContextLayer
     , logging: loggingLayer
     , telemetry: telemetryLayer
     , database: databaseLayer
@@ -43,17 +47,31 @@ main = launchAff_ (withScoped serviceLayers serve)
     }
 ```
 
-When the service stops, the layers close in reverse: the database closes and the telemetry
-flushes its last spans. `serve` puts the APIs on one server and waits for Ctrl-C or `kill`:
+A layer's type says what it needs, how it can fail and what it provides. A scoped one also says how
+to release what it acquired, and logs like any other `Mog`:
 
 ```purescript
-  liftEffect do
-    useMiddleware tracing server
-    registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions) server
-    serveGraphQL GraphQL.schema { users, posts, clock, logger } server
-    addTakeOver "GET" "/metrics" (const (Prometheus.metrics prometheus)) server
+databaseLayer :: MogLayer (config :: Config, logger :: Logger, goContext :: Ref Context) () (database :: Database)
+databaseLayer = scopedLayer openDatabase closeDatabase
+  where
   ...
-  stopped <- shutdownGracefullyAff (Milliseconds 10000.0) (closeAff server)
+  closeDatabase { database } = do
+    SQL.close database >>= orThrow # liftIO
+    logInfo "database closed" {}
+```
+
+A need no layer provides, or a capability two layers provide, is a compile error. On Ctrl-C or
+`kill` the server stops and the layers release last first. A bad `config.yaml` stops the service
+before anything opens, with exit status 1.
+
+```
+level=INFO msg="database ready" path=blog.db
+level=INFO msg="telemetry started" traces=stdout
+level=INFO msg=listening host=127.0.0.1 port=8080
+...
+level=INFO msg="server stopped" how="(Stopped Terminate)"
+level=INFO msg="telemetry flushed"
+level=INFO msg="database closed"
 ```
 
 ### API: routes and handlers
@@ -165,5 +183,5 @@ docker compose up -d       # Jaeger at http://localhost:16686, OTLP on :4318
 
 ## Before publishing
 
-The `extraPackages` take Mog, yoga-go-http-om and prospero from local paths. They go back to git
+The `extraPackages` take Mog (mog, mog-slog, mog-layer), yoga-go-http-om and prospero from local paths. They go back to git
 tags once those are released.

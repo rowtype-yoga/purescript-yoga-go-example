@@ -9,11 +9,10 @@ import Prelude
 
 import Data.Either (either)
 import Data.Maybe (Maybe)
-import Effect.Class (liftEffect)
-import Effect.Exception (throw)
 import Go.Config.YAML as YAML
 import Go.FilePath (FilePath(..))
-import Yoga.Om.Layer (OmLayer, Scope, makeLayer)
+import Mog (liftEffect, throw)
+import Mog.Layer (MogLayer, layer)
 
 type Config =
   { server :: { host :: String, port :: Int }
@@ -23,9 +22,8 @@ type Config =
   , auth :: { signingSecret :: String, tokenLifetimeMinutes :: Number }
   }
 
-configLayer :: OmLayer (scope :: Scope) () { config :: Config }
-configLayer = makeLayer do
-  config <- YAML.readFile @Config (FilePath "config.yaml") >>= either failToStart pure # liftEffect
+configLayer :: MogLayer () (configInvalid :: String) (config :: Config)
+configLayer = layer do
+  read <- YAML.readFile @Config (FilePath "config.yaml") # liftEffect
+  config <- read # either (throw @"configInvalid" <<< show) pure
   pure { config }
-  where
-  failToStart problem = throw ("config.yaml: " <> show problem)

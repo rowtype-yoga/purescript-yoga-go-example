@@ -19,8 +19,8 @@ import Effect (Effect)
 import Go.Crypto.HMAC (hmacKey)
 import Go.Bytes as Bytes
 import Go.JWT (Keys, Token, VerificationKey(..), Verified, hs256, keys, signJWT, verifiedClaims)
-import Yoga.Om as Om
-import Yoga.Om.Layer (OmLayer, Scope, makeLayer)
+import Mog (ask)
+import Mog.Layer (MogLayer, layer)
 
 -- | What a session token says: whose it is.
 type Claims = { sub :: UserId }
@@ -30,9 +30,9 @@ type Sessions =
   , verifier :: Keys
   }
 
-sessionsLayer :: OmLayer (scope :: Scope, config :: Config) () { sessions :: Sessions }
-sessionsLayer = makeLayer do
-  { config } <- Om.ask
+sessionsLayer :: MogLayer (config :: Config) () (sessions :: Sessions)
+sessionsLayer = layer do
+  { config } <- ask
   pure { sessions: sessionsSignedWith config.auth }
 
 sessionsSignedWith :: { signingSecret :: String, tokenLifetimeMinutes :: Number } -> Sessions

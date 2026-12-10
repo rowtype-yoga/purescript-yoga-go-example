@@ -12,12 +12,12 @@ import Prelude
 import Data.DateTime.Instant (Instant)
 import Effect (Effect)
 import Effect.Now (now)
-import Yoga.Om.Layer (OmLayer, Scope, makeLayer)
+import Mog.Layer (MogLayer, layer)
 
 type Clock = { now :: Effect Instant }
 
-clockLayer :: OmLayer (scope :: Scope) () { clock :: Clock }
-clockLayer = makeLayer (pure { clock: systemClock })
+clockLayer :: MogLayer () () (clock :: Clock)
+clockLayer = layer (pure { clock: systemClock })
 
 systemClock :: Clock
 systemClock = { now }

@@ -25,6 +25,7 @@
             "go-sql",
             "maybe",
             "mog",
+            "mog-layer",
             "mog-slog",
             "newtype",
             "now",
@@ -33,11 +34,10 @@
             "prospero-go",
             "refs",
             "strings",
+            "variant",
             "yoga-go-http-om",
             "yoga-http-api",
             "yoga-json",
-            "yoga-om",
-            "yoga-om-layer",
             "yoga-sql-types"
           ]
         },
@@ -978,6 +978,9 @@
       "media-types": "6.0.0",
       "mog": {
         "path": "/Users/mark/Developer/purescript-mog/packages/mog"
+      },
+      "mog-layer": {
+        "path": "/Users/mark/Developer/purescript-mog/packages/mog-layer"
       },
       "mog-slog": {
         "path": "/Users/mark/Developer/purescript-mog/packages/mog-slog"
@@ -2037,6 +2040,26 @@
         "refs",
         "tailrec",
         "transformers",
+        "variant"
+      ]
+    },
+    "mog-layer": {
+      "type": "local",
+      "path": "/Users/mark/Developer/purescript-mog/packages/mog-layer",
+      "dependencies": [
+        "arrays",
+        "effect",
+        "either",
+        "exceptions",
+        "foldable-traversable",
+        "go-io",
+        "maybe",
+        "mog",
+        "prelude",
+        "record",
+        "record-studio",
+        "refs",
+        "typelevel-prelude",
         "variant"
       ]
     },

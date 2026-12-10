@@ -11,31 +11,35 @@ import Prelude
 import App.Config (Config)
 import Data.Either (Either, either)
 import Data.Traversable (for_)
-import Effect.Aff.Class (liftAff)
-import Effect.Class (liftEffect)
-import Effect.Exception (error, throw)
+import Effect.Exception (error)
+import Effect.Ref (Ref)
 import Go.Database.SQL (Connection, SQL(..), SQLError)
 import Go.Database.SQL as SQL
 import Go.Database.SQL.SQLite as SQLite
 import Go.FilePath (FilePath(..))
-import Go.IO (IO, throwIO, toAff)
-import Yoga.Om as Om
-import Yoga.Om.Layer (OmLayer, Scope, acquireRelease, makeLayer)
+import Go.IO (IO, throwIO)
+import Go.IO.Context (Context)
+import Go.Log.Slog (Logger)
+import Mog (ask, liftEffect, liftIO)
+import Mog.Layer (MogLayer, scopedLayer)
+import Mog.Slog (logInfo)
 
 type Database = Connection
 
-databaseLayer :: OmLayer (scope :: Scope, config :: Config) () { database :: Database }
-databaseLayer = makeLayer do
-  { config } <- Om.ask
-  database <- acquireRelease (openAndMigrate config.database.path) closeDatabase
-  pure { database }
+databaseLayer :: MogLayer (config :: Config, logger :: Logger, goContext :: Ref Context) () (database :: Database)
+databaseLayer = scopedLayer openDatabase closeDatabase
   where
-  openAndMigrate path = do
-    database <- SQLite.open (FilePath path) >>= either (throw <<< show) pure # liftEffect
-    migrate database # toAff # liftAff
-    pure database
+  openDatabase = do
+    { config } <- ask
+    opened <- SQLite.open (FilePath config.database.path) # liftEffect
+    database <- orThrow opened # liftIO
+    migrate database # liftIO
+    logInfo "database ready" { path: config.database.path }
+    pure { database }
 
-  closeDatabase database = SQL.close database >>= orThrow # toAff
+  closeDatabase { database } = do
+    SQL.close database >>= orThrow # liftIO
+    logInfo "database closed" {}
 
 -- | Creates the tables the repositories read and write.
 migrate :: Database -> IO Unit

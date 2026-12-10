@@ -33,8 +33,8 @@ package:
     - yoga-go-http-om
     - yoga-http-api
     - yoga-json
-    - yoga-om
-    - yoga-om-layer
+    - variant
+    - mog-layer
     - yoga-sql-types
   run:
     main: Main
@@ -52,6 +52,8 @@ workspace:
       path: /Users/mark/Developer/purescript-mog/packages/mog
     mog-slog:
       path: /Users/mark/Developer/purescript-mog/packages/mog-slog
+    mog-layer:
+      path: /Users/mark/Developer/purescript-mog/packages/mog-layer
     yoga-go-http-om:
       path: /Users/mark/Developer/purescript-yoga-go-http-om-ws-mog
     prospero:

@@ -9,29 +9,29 @@ import Prelude
 
 import App.Config (Config)
 import Data.Either (Either, either)
-import Data.Maybe (Maybe(..))
-import Effect.Aff.Class (liftAff)
+import Data.Maybe (Maybe)
 import Effect.Exception (error)
+import Effect.Ref (Ref)
 import Go.Error (GoError)
-import Go.IO (IO, throwIO, toAff)
-import Go.IO.Context (background)
-import Go.OTel (Sampler(..), SpanExporter, batched, setup, shutdown)
+import Go.IO (IO, throwIO)
+import Go.IO.Context (Context, background)
+import Go.Log.Slog (Logger)
+import Go.OTel (Sampler(..), SpanExporter, Telemetry, batched, setup, shutdown)
 import Go.OTel.Exporter.OTLPHttp as OTLP
 import Go.OTel.Exporter.Stdout as Stdout
 import Go.Prometheus (Prometheus)
 import Go.Prometheus as Prometheus
-import Yoga.Om as Om
-import Yoga.Om.Layer (OmLayer, Scope, acquireRelease, makeLayer)
+import Mog (ask, liftIO)
+import Mog.Layer (MogLayer, scopedLayer)
+import Mog.Slog (logInfo)
 
-telemetryLayer :: OmLayer (scope :: Scope, config :: Config) () { prometheus :: Prometheus }
-telemetryLayer = makeLayer do
-  { config } <- Om.ask
-  { prometheus } <- acquireRelease (startTelemetry config # toAff # liftAff) stopTelemetry
-  pure { prometheus }
+telemetryLayer :: MogLayer (config :: Config, logger :: Logger, goContext :: Ref Context) () (prometheus :: Prometheus, telemetry :: Telemetry)
+telemetryLayer = scopedLayer startTelemetry stopTelemetry
   where
-  startTelemetry config = do
-    prometheus <- Prometheus.new { runtime: true } >>= orThrow
-    exporters <- spanExportersFor config.telemetry
+  startTelemetry = do
+    { config } <- ask
+    prometheus <- Prometheus.new { runtime: true } >>= orThrow # liftIO
+    exporters <- spanExportersFor config.telemetry # liftIO
     telemetry <- setup
       { service: config.telemetry.service
       , sampler: ParentBased AlwaysOn
@@ -40,11 +40,15 @@ telemetryLayer = makeLayer do
       }
       {}
       >>= orThrow
+      # liftIO
+    logInfo "telemetry started" { traces: config.telemetry.traces }
     pure { prometheus, telemetry }
 
-  stopTelemetry { telemetry } = shutdown background telemetry >>= orThrow # toAff
+  stopTelemetry { telemetry } = do
+    shutdown background telemetry >>= orThrow # liftIO
+    logInfo "telemetry flushed" {}
 
-spanExportersFor :: { traces :: String, otlpEndpoint :: Maybe String | _ } -> IO (Array SpanExporter)
+spanExportersFor :: forall r. { traces :: String, otlpEndpoint :: Maybe String | r } -> IO (Array SpanExporter)
 spanExportersFor { traces, otlpEndpoint } = case traces of
   "stdout" -> Stdout.spans { pretty: false } >>= orThrow <#> \exporter -> [ batched exporter ]
   "otlp" -> OTLP.spans (OTLP.defaultOptions { endpoint = otlpEndpoint, insecure = true }) >>= orThrow <#> \exporter -> [ batched exporter ]
