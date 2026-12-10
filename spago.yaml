@@ -45,21 +45,30 @@ package:
       - spec
 workspace:
   packageSet:
-    url: https://raw.githubusercontent.com/rowtype-yoga/purescript-go-package-sets/7e986e5e1d732b97d23abba975f47c5b955a238a/packages.json
+    url: https://raw.githubusercontent.com/rowtype-yoga/purescript-go-package-sets/go-0.1.19-20261211/packages.json
   extraPackages:
-    # Local until Mog, yoga-http-mog v0.5.0 and prospero are published.
     mog:
-      path: /Users/mark/Developer/purescript-mog/packages/mog
+      git: https://github.com/rowtype-yoga/purescript-mog.git
+      ref: v0.1.0
+      subdir: packages/mog
     mog-slog:
-      path: /Users/mark/Developer/purescript-mog/packages/mog-slog
+      git: https://github.com/rowtype-yoga/purescript-mog.git
+      ref: v0.1.0
+      subdir: packages/mog-slog
     mog-layer:
-      path: /Users/mark/Developer/purescript-mog/packages/mog-layer
+      git: https://github.com/rowtype-yoga/purescript-mog.git
+      ref: v0.1.0
+      subdir: packages/mog-layer
     yoga-http-mog:
-      path: /Users/mark/Developer/purescript-yoga-go-http-om-ws-mog
+      git: https://github.com/rowtype-yoga/purescript-yoga-http-mog.git
+      ref: v0.5.0
     prospero:
-      path: /Users/mark/Developer/purescript-prospero-ws-go
+      git: https://github.com/rowtype-yoga/purescript-prospero.git
+      ref: 48021fbb8cf7c7a9a82ad11dd42161a1b5081558
     prospero-go:
-      path: /Users/mark/Developer/purescript-prospero-ws-go/packages/prospero-go
+      git: https://github.com/rowtype-yoga/purescript-prospero.git
+      ref: 48021fbb8cf7c7a9a82ad11dd42161a1b5081558
+      subdir: packages/prospero-go
     # What prospero's JavaScript adapters need, which the Go package set doesn't have.
     debug: "6.0.2"
     fetch: "4.1.0"

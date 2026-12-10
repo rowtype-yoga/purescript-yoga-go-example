@@ -35,8 +35,8 @@
             "refs",
             "strings",
             "variant",
-            "yoga-http-mog",
             "yoga-http-api",
+            "yoga-http-mog",
             "yoga-json",
             "yoga-sql-types"
           ]
@@ -51,7 +51,7 @@
     },
     "package_set": {
       "address": {
-        "url": "https://raw.githubusercontent.com/rowtype-yoga/purescript-go-package-sets/7e986e5e1d732b97d23abba975f47c5b955a238a/packages.json"
+        "url": "https://raw.githubusercontent.com/rowtype-yoga/purescript-go-package-sets/go-0.1.19-20261211/packages.json"
       },
       "compiler": ">=0.15.15 <0.16.0",
       "content": {
@@ -712,14 +712,14 @@
             "type-equality",
             "variant",
             "yoga-connect",
-            "yoga-http-mog",
+            "yoga-go-http-om",
             "yoga-protobuf",
             "yoga-strom-io"
           ]
         },
         "yoga-format": "1.0.0",
-        "yoga-http-mog": {
-          "git": "https://github.com/rowtype-yoga/purescript-yoga-http-mog.git",
+        "yoga-go-http-om": {
+          "git": "https://github.com/rowtype-yoga/purescript-yoga-go-http-om.git",
           "ref": "v0.4.1",
           "dependencies": [
             "aff",
@@ -889,7 +889,7 @@
             "prelude",
             "transformers",
             "variant",
-            "yoga-http-mog",
+            "yoga-go-http-om",
             "yoga-json",
             "yoga-postgres",
             "yoga-postgres-io",
@@ -962,7 +962,7 @@
             "transformers",
             "tuples",
             "variant",
-            "yoga-http-mog"
+            "yoga-go-http-om"
           ]
         },
         "yoga-tree": "1.0.0"
@@ -977,13 +977,19 @@
       "js-promise-aff": "1.0.0",
       "media-types": "6.0.0",
       "mog": {
-        "path": "/Users/mark/Developer/purescript-mog/packages/mog"
+        "git": "https://github.com/rowtype-yoga/purescript-mog.git",
+        "ref": "v0.1.0",
+        "subdir": "packages/mog"
       },
       "mog-layer": {
-        "path": "/Users/mark/Developer/purescript-mog/packages/mog-layer"
+        "git": "https://github.com/rowtype-yoga/purescript-mog.git",
+        "ref": "v0.1.0",
+        "subdir": "packages/mog-layer"
       },
       "mog-slog": {
-        "path": "/Users/mark/Developer/purescript-mog/packages/mog-slog"
+        "git": "https://github.com/rowtype-yoga/purescript-mog.git",
+        "ref": "v0.1.0",
+        "subdir": "packages/mog-slog"
       },
       "node-buffer": "9.0.0",
       "node-event-emitter": "3.0.0",
@@ -992,10 +998,13 @@
       "node-streams": "9.0.1",
       "node-url": "7.0.1",
       "prospero": {
-        "path": "/Users/mark/Developer/purescript-prospero-ws-go"
+        "git": "https://github.com/rowtype-yoga/purescript-prospero.git",
+        "ref": "48021fbb8cf7c7a9a82ad11dd42161a1b5081558"
       },
       "prospero-go": {
-        "path": "/Users/mark/Developer/purescript-prospero-ws-go/packages/prospero-go"
+        "git": "https://github.com/rowtype-yoga/purescript-prospero.git",
+        "ref": "48021fbb8cf7c7a9a82ad11dd42161a1b5081558",
+        "subdir": "packages/prospero-go"
       },
       "ref-lifted": {
         "git": "https://github.com/rowtype-yoga/purescript-ref-lifted.git",
@@ -1038,7 +1047,8 @@
         ]
       },
       "yoga-http-mog": {
-        "path": "/Users/mark/Developer/purescript-yoga-go-http-om-ws-mog"
+        "git": "https://github.com/rowtype-yoga/purescript-yoga-http-mog.git",
+        "ref": "v0.5.0"
       }
     }
   },
@@ -2027,8 +2037,10 @@
       ]
     },
     "mog": {
-      "type": "local",
-      "path": "/Users/mark/Developer/purescript-mog/packages/mog",
+      "type": "git",
+      "url": "https://github.com/rowtype-yoga/purescript-mog.git",
+      "rev": "51104e257674267ddefc24b2a981e9d7017bcd08",
+      "subdir": "packages/mog",
       "dependencies": [
         "effect",
         "either",
@@ -2044,8 +2056,10 @@
       ]
     },
     "mog-layer": {
-      "type": "local",
-      "path": "/Users/mark/Developer/purescript-mog/packages/mog-layer",
+      "type": "git",
+      "url": "https://github.com/rowtype-yoga/purescript-mog.git",
+      "rev": "51104e257674267ddefc24b2a981e9d7017bcd08",
+      "subdir": "packages/mog-layer",
       "dependencies": [
         "arrays",
         "effect",
@@ -2064,8 +2078,10 @@
       ]
     },
     "mog-slog": {
-      "type": "local",
-      "path": "/Users/mark/Developer/purescript-mog/packages/mog-slog",
+      "type": "git",
+      "url": "https://github.com/rowtype-yoga/purescript-mog.git",
+      "rev": "51104e257674267ddefc24b2a981e9d7017bcd08",
+      "subdir": "packages/mog-slog",
       "dependencies": [
         "go-otel",
         "go-slog",
@@ -2334,8 +2350,9 @@
       ]
     },
     "prospero": {
-      "type": "local",
-      "path": "/Users/mark/Developer/purescript-prospero-ws-go",
+      "type": "git",
+      "url": "https://github.com/rowtype-yoga/purescript-prospero.git",
+      "rev": "48021fbb8cf7c7a9a82ad11dd42161a1b5081558",
       "dependencies": [
         "aff",
         "arrays",
@@ -2374,8 +2391,10 @@
       ]
     },
     "prospero-go": {
-      "type": "local",
-      "path": "/Users/mark/Developer/purescript-prospero-ws-go/packages/prospero-go",
+      "type": "git",
+      "url": "https://github.com/rowtype-yoga/purescript-prospero.git",
+      "rev": "48021fbb8cf7c7a9a82ad11dd42161a1b5081558",
+      "subdir": "packages/prospero-go",
       "dependencies": [
         "aff",
         "effect",
@@ -2868,9 +2887,42 @@
         "yoga-json"
       ]
     },
+    "yoga-http-api": {
+      "type": "registry",
+      "version": "0.3.4",
+      "integrity": "sha256-DSIJ8YWr5vB5IMpyaBALM+fx57lz3AAAR0MGtfHeWxo=",
+      "dependencies": [
+        "aff",
+        "arraybuffer-types",
+        "arrays",
+        "effect",
+        "either",
+        "foldable-traversable",
+        "foreign",
+        "foreign-object",
+        "identity",
+        "integers",
+        "js-promise",
+        "js-promise-aff",
+        "maybe",
+        "newtype",
+        "nullable",
+        "numbers",
+        "prelude",
+        "record",
+        "strings",
+        "tuples",
+        "undefined-is-not-a-problem",
+        "unsafe-coerce",
+        "variant",
+        "yoga-json",
+        "yoga-options"
+      ]
+    },
     "yoga-http-mog": {
-      "type": "local",
-      "path": "/Users/mark/Developer/purescript-yoga-go-http-om-ws-mog",
+      "type": "git",
+      "url": "https://github.com/rowtype-yoga/purescript-yoga-http-mog.git",
+      "rev": "efa4cfbb71559fe427875a22d7c3468fdf5c0aaa",
       "dependencies": [
         "aff",
         "arrays",
@@ -2906,38 +2958,6 @@
         "yoga-json",
         "yoga-om",
         "yoga-om-layer"
-      ]
-    },
-    "yoga-http-api": {
-      "type": "registry",
-      "version": "0.3.4",
-      "integrity": "sha256-DSIJ8YWr5vB5IMpyaBALM+fx57lz3AAAR0MGtfHeWxo=",
-      "dependencies": [
-        "aff",
-        "arraybuffer-types",
-        "arrays",
-        "effect",
-        "either",
-        "foldable-traversable",
-        "foreign",
-        "foreign-object",
-        "identity",
-        "integers",
-        "js-promise",
-        "js-promise-aff",
-        "maybe",
-        "newtype",
-        "nullable",
-        "numbers",
-        "prelude",
-        "record",
-        "strings",
-        "tuples",
-        "undefined-is-not-a-problem",
-        "unsafe-coerce",
-        "variant",
-        "yoga-json",
-        "yoga-options"
       ]
     },
     "yoga-json": {

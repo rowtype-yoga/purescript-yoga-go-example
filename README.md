@@ -10,6 +10,8 @@ googoo run          # reads config.yaml, creates blog.db, listens on :8080
 googoo test         # the domain rules, against in-memory repositories
 ```
 
+You need googoo 0.1.19-go.6 or newer (`brew install i-am-the-slime/tap/googoo`) and Go 1.27. Until 0.1.19-go.6 is out, use a googoo built from the compiler's main branch.
+
 ```bash
 curl -X POST localhost:8080/users -H 'content-type: application/json' \
   -d '{"email":"ada@example.com","displayName":"Ada","password":"correct horse"}'
