@@ -1,0 +1,110 @@
+package:
+  name: yoga-go-example
+  description: A small, layered service in Mog — REST and GraphQL on one server, slog, OpenTelemetry, SQLite, JWT sessions
+  dependencies:
+    - aff
+    - arrays
+    - datetime
+    - effect
+    - either
+    - exceptions
+    - foldable-traversable
+    - go-bytes
+    - go-config
+    - go-crypto
+    - go-io
+    - go-jwt
+    - go-os
+    - go-otel
+    - go-prometheus
+    - go-signal
+    - go-slog
+    - go-sql
+    - maybe
+    - mog
+    - mog-slog
+    - newtype
+    - now
+    - prelude
+    - prospero
+    - prospero-go
+    - refs
+    - strings
+    - yoga-go-http-om
+    - yoga-http-api
+    - yoga-json
+    - yoga-om
+    - yoga-om-layer
+    - yoga-sql-types
+  run:
+    main: Main
+  test:
+    main: Test.Main
+    dependencies:
+      - go-spec
+      - spec
+workspace:
+  packageSet:
+    url: https://raw.githubusercontent.com/rowtype-yoga/purescript-go-package-sets/7e986e5e1d732b97d23abba975f47c5b955a238a/packages.json
+  extraPackages:
+    # Local until Mog, yoga-go-http-om v0.5.0 and prospero are published.
+    mog:
+      path: /Users/mark/Developer/purescript-mog/packages/mog
+    mog-slog:
+      path: /Users/mark/Developer/purescript-mog/packages/mog-slog
+    yoga-go-http-om:
+      path: /Users/mark/Developer/purescript-yoga-go-http-om-ws-mog
+    prospero:
+      path: /Users/mark/Developer/purescript-prospero-ws-go
+    prospero-go:
+      path: /Users/mark/Developer/purescript-prospero-ws-go/packages/prospero-go
+    # What prospero's JavaScript adapters need, which the Go package set doesn't have.
+    debug: "6.0.2"
+    fetch: "4.1.0"
+    js-fetch: "0.2.1"
+    js-promise: "1.0.0"
+    js-promise-aff: "1.0.0"
+    node-fs: "9.2.0"
+    node-buffer: "9.0.0"
+    node-streams: "9.0.1"
+    node-path: "5.0.1"
+    node-event-emitter: "3.0.0"
+    node-url: "7.0.1"
+    tidy-codegen: "4.0.1"
+    tidy: "0.11.1"
+    web-file: "4.0.0"
+    web-streams: "4.0.0"
+    http-methods: "6.0.0"
+    media-types: "6.0.0"
+    web-events: "4.0.0"
+    web-fetch: "4.0.1"
+    ref-lifted:
+      git: https://github.com/rowtype-yoga/purescript-ref-lifted.git
+      ref: v0.0.2
+    yoga-bun-yoga:
+      git: https://github.com/rowtype-yoga/purescript-yoga-bun-yoga.git
+      ref: v0.2.1
+    yoga-fastify:
+      git: https://github.com/rowtype-yoga/purescript-yoga-fastify.git
+      ref: v0.2.3
+      dependencies:
+        - aff
+        - arrays
+        - bifunctors
+        - effect
+        - either
+        - foldable-traversable
+        - foreign
+        - foreign-object
+        - js-promise
+        - js-promise-aff
+        - maybe
+        - newtype
+        - nullable
+        - prelude
+        - record
+        - strings
+        - unsafe-coerce
+        - variant
+        - yoga-http-api
+        - yoga-json

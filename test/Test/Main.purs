@@ -1,0 +1,142 @@
+-- | The domain's rules, run against in-memory repositories and a clock that stands still.
+module Test.Main where
+
+import Prelude
+
+import App.Infrastructure.Clock (Clock, stoppedAt)
+import App.Posts.Repository (PostRepository, inMemoryPostRepository)
+import App.Posts.Service as Posts
+import App.Posts.Types (Body(..), PostId(..), PublishedAt(..), Title(..))
+import App.Users.Repository (UserRepository, inMemoryUserRepository)
+import App.Users.Service as Users
+import App.Users.Types (DisplayName(..), Email(..), UserId(..))
+import Data.Array as Array
+import Data.DateTime.Instant (instant)
+import Data.Either (Either(..), either)
+import Data.Maybe (fromJust)
+import Data.String as String
+import Data.Time.Duration (Milliseconds(..))
+import Effect (Effect)
+import Effect.Aff (Aff)
+import Effect.Class (liftEffect)
+import Control.Monad.Error.Class (throwError)
+import Effect.Exception (Error, error)
+import Data.Symbol (class IsSymbol, reflectSymbol)
+import Prim.Row as Row
+import Type.Proxy (Proxy(..))
+import Test.Spec.Assertions (fail)
+import Effect.Ref (Ref)
+import Effect.Ref as Ref
+import Go.Crypto.Password (Password(..))
+import Go.IO (toAff)
+import Go.IO.Context (Context, background)
+import Go.Log.Slog (Logger)
+import Go.Log.Slog as Slog
+import Mog (Mog, catch, runMog)
+import Partial.Unsafe (unsafePartial)
+import Test.Spec (Spec, describe, it)
+import Test.Spec.Assertions (shouldEqual)
+import Test.Spec.Reporter (consoleReporter)
+import Test.Spec.Runner.Go (runSpecAndExitProcess)
+
+main :: Effect Unit
+main = runSpecAndExitProcess [ consoleReporter ] do
+  usersSpec
+  postsSpec
+
+type TestContext =
+  { users :: UserRepository
+  , posts :: PostRepository
+  , clock :: Clock
+  , logger :: Logger
+  , goContext :: Ref Context
+  }
+
+usersSpec :: Spec Unit
+usersSpec = describe "Users" do
+  it "registers a user and finds them by id" do
+    context <- freshContext
+    registered <- succeeds context (Users.register ada)
+    found <- succeeds context (Users.findUser registered.id)
+    found `shouldEqual` registered
+
+  it "refuses an email that is already registered" do
+    context <- freshContext
+    _ <- succeeds context (Users.register ada)
+    context # failsWith @"emailTaken" (Users.register ada { displayName = DisplayName "Ada again" })
+
+  it "logs a user in with the right password" do
+    context <- freshContext
+    registered <- succeeds context (Users.register ada)
+    loggedIn <- succeeds context (Users.logIn { email: ada.email, password: ada.password })
+    loggedIn `shouldEqual` registered
+
+  it "refuses a wrong password and an unknown email the same way" do
+    context <- freshContext
+    _ <- succeeds context (Users.register ada)
+    context # failsWith @"wrongCredentials" (Users.logIn { email: ada.email, password: Password "guess" })
+    context # failsWith @"wrongCredentials" (Users.logIn { email: Email "bob@example.com", password: ada.password })
+
+  it "says which user it couldn't find" do
+    context <- freshContext
+    context # failsWith @"userNotFound" (Users.findUser (UserId 42))
+  where
+  ada = { email: Email "ada@example.com", displayName: DisplayName "Ada", password: Password "correct horse" }
+
+postsSpec :: Spec Unit
+postsSpec = describe "Posts" do
+  it "publishes a draft at the clock's time" do
+    context <- freshContext
+    post <- succeeds context (Posts.publish draft)
+    post.publishedAt `shouldEqual` PublishedAt noon
+    found <- succeeds context (Posts.findPost post.id)
+    found `shouldEqual` post
+
+  it "refuses a draft without a title" do
+    context <- freshContext
+    context # failsWith @"titleMissing" (Posts.publish draft { title = Title "   " })
+
+  it "refuses a title that doesn't fit the front page" do
+    context <- freshContext
+    context # failsWith @"titleTooLong" (Posts.publish draft { title = Title (String.joinWith "" (Array.replicate 121 "x")) })
+
+  it "lists an author's posts, newest first" do
+    context <- freshContext
+    first <- succeeds context (Posts.publish draft)
+    second <- succeeds context (Posts.publish draft { title = Title "Second" })
+    byAuthor <- succeeds context (Posts.postsBy draft.author)
+    map _.id byAuthor `shouldEqual` [ second.id, first.id ]
+
+  it "says which post it couldn't find" do
+    context <- freshContext
+    context # failsWith @"postNotFound" (Posts.findPost (PostId 7))
+  where
+  draft = { author: UserId 1, title: Title "Hello", body: Body "World" }
+
+noon :: Number
+noon = 1796904000000.0
+
+freshContext :: Aff TestContext
+freshContext = liftEffect do
+  users <- inMemoryUserRepository
+  posts <- inMemoryPostRepository
+  logger <- Slog.newLogger (Slog.defaultOptions { level = Slog.Error })
+  goContext <- Ref.new background
+  pure { users, posts, clock: stoppedAt (unsafePartial (fromJust (instant (Milliseconds noon)))), logger, goContext }
+
+succeeds :: forall err a. TestContext -> Mog TestContext err a -> Aff a
+succeeds context action = runMog context action # toAff >>= either (\_ -> throwError (error "expected success, got a failure")) pure
+
+-- | Passes when the action fails with the error named by the label.
+failsWith
+  :: forall @label value err errWith a
+   . IsSymbol label
+  => Row.Cons label value (exception :: Error | err) (exception :: Error | errWith)
+  => Mog TestContext errWith a
+  -> TestContext
+  -> Aff Unit
+failsWith action context = do
+  outcome <- runMog context (action $> false # catch @label \_ -> pure true) # toAff
+  case outcome of
+    Right true -> pure unit
+    _ -> fail ("expected the action to fail with " <> reflectSymbol (Proxy :: Proxy label))

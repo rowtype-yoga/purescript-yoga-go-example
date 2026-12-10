@@ -1,0 +1,15 @@
+server:
+  host: 127.0.0.1
+  port: 8080
+database:
+  path: blog.db
+logging:
+  level: info
+  format: text
+telemetry:
+  service: yoga-go-example
+  traces: stdout        # stdout | otlp | off
+  otlpEndpoint: localhost:4318
+auth:
+  signingSecret: "change me: at least thirty-two bytes of secret"
+  tokenLifetimeMinutes: 60
