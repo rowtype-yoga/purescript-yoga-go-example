@@ -38,6 +38,8 @@ curl localhost:8080/graphql -H 'content-type: application/json' \
 curl localhost:8080/metrics
 ```
 
+Open http://127.0.0.1:8080/graphql in a browser to try the GraphQL API in Apollo Sandbox (it loads from jsDelivr and Apollo, so the browser needs the internet).
+
 ## The layers, top down
 
 ### Main: wiring

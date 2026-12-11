@@ -1005,11 +1005,11 @@
       "node-url": "7.0.1",
       "prospero": {
         "git": "https://github.com/rowtype-yoga/purescript-prospero.git",
-        "ref": "67f58dc1c91d4947aca61eef461d32dc2afab7cc"
+        "ref": "3515c71d012694151d6ef2a4b95c578fd8877af8"
       },
       "prospero-go": {
         "git": "https://github.com/rowtype-yoga/purescript-prospero.git",
-        "ref": "67f58dc1c91d4947aca61eef461d32dc2afab7cc",
+        "ref": "3515c71d012694151d6ef2a4b95c578fd8877af8",
         "subdir": "packages/prospero-go"
       },
       "ref-lifted": {
@@ -2384,7 +2384,7 @@
     "prospero": {
       "type": "git",
       "url": "https://github.com/rowtype-yoga/purescript-prospero.git",
-      "rev": "67f58dc1c91d4947aca61eef461d32dc2afab7cc",
+      "rev": "3515c71d012694151d6ef2a4b95c578fd8877af8",
       "dependencies": [
         "aff",
         "arrays",
@@ -2425,7 +2425,7 @@
     "prospero-go": {
       "type": "git",
       "url": "https://github.com/rowtype-yoga/purescript-prospero.git",
-      "rev": "67f58dc1c91d4947aca61eef461d32dc2afab7cc",
+      "rev": "3515c71d012694151d6ef2a4b95c578fd8877af8",
       "subdir": "packages/prospero-go",
       "dependencies": [
         "aff",
