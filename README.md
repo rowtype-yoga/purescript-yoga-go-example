@@ -38,7 +38,7 @@ curl localhost:8080/posts
 curl localhost:8080/graphql -H 'content-type: application/json' \
   -d '{"query":"{ users { displayName posts { title } } }"}'
 curl localhost:8080/graphql -H 'content-type: application/json' \
-  -d '{"query":"{ posts { title author { displayName } } }"}'
+  -d '{"query":"{ posts { title author { displayName posts { title } } } }"}'
 curl localhost:8080/metrics
 ```
 

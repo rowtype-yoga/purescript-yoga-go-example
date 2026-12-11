@@ -31,14 +31,7 @@ newtype UserObject = UserObject { id :: UserId, displayName :: DisplayName, post
 derive instance Newtype UserObject _
 instance IsGql Object "User" UserObject
 
--- | Who wrote a post. Not a User with its posts: googoo 0.1.19-go.6 doesn't finish compiling a
--- | schema whose object types refer to each other, User to Post and back.
-newtype AuthorObject = AuthorObject { id :: UserId, displayName :: DisplayName }
-
-derive instance Newtype AuthorObject _
-instance IsGql Object "Author" AuthorObject
-
-newtype PostObject = PostObject { id :: PostId, author :: Resolver (Maybe AuthorObject), title :: Title, body :: Body }
+newtype PostObject = PostObject { id :: PostId, author :: Resolver (Maybe UserObject), title :: Title, body :: Body }
 
 derive instance Newtype PostObject _
 instance IsGql Object "Post" PostObject
@@ -69,10 +62,7 @@ userObject { id, displayName } = UserObject
 postObject :: Post -> PostObject
 postObject { id, author, title, body } = PostObject
   { id
-  , author: Users.findUser author <#> Just <<< authorObject # handleErrors { userNotFound: \_ -> pure Nothing }
+  , author: Users.findUser author <#> Just <<< userObject # handleErrors { userNotFound: \_ -> pure Nothing }
   , title
   , body
   }
-
-authorObject :: User -> AuthorObject
-authorObject { id, displayName } = AuthorObject { id, displayName }
