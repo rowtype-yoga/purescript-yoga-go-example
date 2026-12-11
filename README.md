@@ -116,17 +116,14 @@ signUp = handle do
   respond @"created" user
 ```
 
-The server is set up subject first, one line per thing it serves:
+The server is set up one line per thing it serves, the server last, all of it lifted once:
 
 ```purescript
-  sequence_
-    ( [ useMiddleware tracing
-      , registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions)
-      , serveGraphQL GraphQL.schema { users, posts, clock, logger }
-      , takeOver @GET @"metrics" (const (Prometheus.metrics prometheus))
-      ] <@> server
-    )
-    # mog
+  mog do
+    useMiddleware tracing server
+    registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions) server
+    serveGraphQL GraphQL.schema { users, posts, clock, logger } server
+    takeOver @GET @"metrics" (const (Prometheus.metrics prometheus)) server
 ```
 
 Publishing needs a login; the bearer middleware checks the token and hands over its claims:

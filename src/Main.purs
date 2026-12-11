@@ -15,7 +15,6 @@ import App.Infrastructure.Logging (loggingLayer)
 import App.Infrastructure.Telemetry (TELEMETRY, telemetryLayer)
 import App.Posts.Repository (POSTS, sqlitePostRepository)
 import App.Users.Repository (USERS, sqliteUserRepository)
-import Data.Foldable (sequence_)
 import Data.Time.Duration (Milliseconds(..))
 import Data.Variant (match)
 import Effect.Class.Console as Console
@@ -67,15 +66,12 @@ serve :: forall err. Mog Services err Unit
 serve = do
   { config, logger, prometheus, database, users, posts, clock, sessions } <- ask
   server <- createServer defaultServerOptions # mog
-  sequence_
-    ( [ useMiddleware tracing
-      , registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions)
-      , serveGraphQL GraphQL.schema { users, posts, clock, logger }
-      , takeOver @GET @"metrics" (const (Prometheus.metrics prometheus))
-      ] <@> server
-    )
-    # mog
-  address <- server # listen config.server # mog
+  mog do
+    useMiddleware tracing server
+    registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions) server
+    serveGraphQL GraphQL.schema { users, posts, clock, logger } server
+    takeOver @GET @"metrics" (const (Prometheus.metrics prometheus)) server
+  address <- listen config.server server # mog
   logInfo "listening" { host: config.server.host, port: address.port }
   stopped <- shutdownGracefully (Milliseconds 10000.0) (close server) # mog
   logInfo "server stopped" { how: show stopped }
