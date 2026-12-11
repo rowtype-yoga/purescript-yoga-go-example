@@ -14,7 +14,7 @@ import App.Users.Types (UserId)
 import Data.Array as Array
 import Effect.Exception (error)
 import Effect.Ref as Ref
-import Go.Database.SQL.Typed (executeSql, executeSqlOne)
+import Go.Database.SQL.Typed (executeMutation, executeSql, executeSqlOne)
 import Go.IO (throwIO)
 import Yoga.SQL.Types (arg, sql, (^))
 
@@ -23,6 +23,7 @@ type PostRepository =
   , byAuthor :: UserId -> IO (Array Post)
   , insert :: { author :: UserId, title :: Title, body :: Body, publishedAt :: PublishedAt } -> IO Post
   , latest :: Int -> IO (Array Post)
+  , delete :: PostId -> IO Unit
   }
 
 type POSTS r = (posts :: PostRepository | r)
@@ -36,11 +37,13 @@ sqlitePostRepository database =
         >>= orThrow
         >>= maybe (throwIO (error "INSERT … RETURNING returned no row")) pure
   , latest: \limit -> executeSql @_ @Post newestFirst { limit } database >>= orThrow
+  , delete: \id -> executeMutation deleted { id } database >>= orThrow # void
   }
   where
   columns = "id, author, title, body, published_at AS publishedAt"
   newestFirst = sql (("SELECT " <> columns <> " FROM posts ORDER BY published_at DESC, id DESC LIMIT ") ^ arg @Int @"limit")
   byId = sql (("SELECT " <> columns <> " FROM posts WHERE id = ") ^ arg @PostId @"id")
+  deleted = sql ("DELETE FROM posts WHERE id = " ^ arg @PostId @"id")
   byAuthor = sql (("SELECT " <> columns <> " FROM posts WHERE author = ") ^ arg @UserId @"author" ^ " ORDER BY published_at DESC")
   inserted = sql
     ( "INSERT INTO posts (author, title, body, published_at) VALUES (" ^ arg @UserId @"author" ^ ", " ^ arg @Title @"title" ^ ", " ^ arg @Body @"body" ^ ", " ^ arg @PublishedAt @"publishedAt"
@@ -59,6 +62,7 @@ inMemoryPostRepository = do
         Ref.write (Array.snoc existing post) stored
         pure post
     , latest: \limit -> Ref.read stored <#> Array.reverse >>> Array.take limit # liftEffect
+    , delete: \id -> Ref.modify_ (Array.filter (\post -> post.id /= id)) stored # liftEffect
     }
 
 orThrow :: forall problem a. Show problem => Either problem a -> IO a

@@ -40,6 +40,8 @@ type PublishPost = Route POST "posts"
   { body :: JSON { title :: Title, body :: Body } }
   (created :: { body :: Post }, unprocessableEntity :: Problem)
 
+type DeletePost = Route DELETE ("posts" / "id" : Int) {} (noContent :: {}, notFound :: Problem, forbidden :: Problem)
+
 type ListPosts = Route GET "posts" {} (ok :: { body :: Array Post })
 
 type GetPost = Route GET ("posts" / "id" : Int) {} (ok :: { body :: Post }, notFound :: Problem)
@@ -54,6 +56,7 @@ type API =
   , listUsers :: ListUsers
   , getUser :: GetUser
   , publishPost :: PublishPost
+  , deletePost :: DeletePost
   , listPosts :: ListPosts
   , getPost :: GetPost
   , liveness :: Liveness
@@ -70,6 +73,7 @@ restHandlers
      , listUsers :: Handler ListUsers RestContext
      , getUser :: Handler GetUser RestContext
      , publishPost :: Handler PublishPost RestContext
+     , deletePost :: Handler DeletePost RestContext
      , listPosts :: Handler ListPosts RestContext
      , getPost :: Handler GetPost RestContext
      , liveness :: Handler Liveness RestContext
@@ -81,6 +85,7 @@ restHandlers sessions =
   , listUsers
   , getUser
   , publishPost: authenticated @Claims sessions.verifier { audience } publishPost
+  , deletePost: authenticated @Claims sessions.verifier { audience } deletePost
   , listPosts
   , getPost
   , liveness
@@ -123,6 +128,16 @@ publishPost = handle do
         , titleTooLong: \_ -> reject @"unprocessableEntity" { error: "a title has at most " <> show longestTitle <> " characters" }
         }
   respond @"created" post
+
+deletePost :: Handler DeletePost (auth :: Verified Claims | RestContext)
+deletePost = handle do
+  { path, auth } <- ask
+  Posts.deletePost (signedInUser auth) (PostId path.id)
+    # handleErrors
+        { postNotFound: \_ -> reject @"notFound" { error: "no such post" }
+        , notTheAuthor: \_ -> reject @"forbidden" { error: "only its author can delete a post" }
+        }
+  respondNoContent
 
 listPosts :: Handler ListPosts RestContext
 listPosts = handle do

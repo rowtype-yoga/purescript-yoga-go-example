@@ -69,7 +69,7 @@ serve = do
   mog do
     useMiddleware tracing server
     registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions) server
-    serveGraphQL GraphQL.schema { users, posts, clock, logger } server
+    serveGraphQL GraphQL.schema { users, posts, clock, logger, sessions } server
     takeOver @GET @"metrics" (const (Prometheus.metrics prometheus)) server
   address <- listen config.server server # mog
   logInfo "listening" { host: config.server.host, port: address.port }

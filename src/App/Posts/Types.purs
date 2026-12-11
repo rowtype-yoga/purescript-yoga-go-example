@@ -38,6 +38,7 @@ derive newtype instance Show Title
 derive newtype instance ReadForeign Title
 derive newtype instance WriteForeign Title
 derive newtype instance Loggable Title
+derive newtype instance FromInputValue Title
 instance IsGql Transparent "Title" Title
 
 newtype Body = Body String
@@ -47,6 +48,7 @@ derive newtype instance Eq Body
 derive newtype instance Show Body
 derive newtype instance ReadForeign Body
 derive newtype instance WriteForeign Body
+derive newtype instance FromInputValue Body
 instance IsGql Transparent "Body" Body
 
 -- | When a post went out, in milliseconds since the epoch.

@@ -4,7 +4,9 @@ module App.Posts.Service
   ( TITLE_MISSING
   , TITLE_TOO_LONG
   , POST_NOT_FOUND
+  , NOT_THE_AUTHOR
   , publish
+  , deletePost
   , findPost
   , postsBy
   , newestPosts
@@ -14,7 +16,7 @@ module App.Posts.Service
 import Mog.Prelude
 
 import App.Infrastructure.Clock (CLOCK)
-import App.Posts.Log (logPostPublished)
+import App.Posts.Log (logPostDeleted, logPostPublished)
 import App.Posts.Repository (POSTS)
 import App.Posts.Types (Draft, Post, PostId, Title(..), publishedAtOf)
 import App.Users.Types (UserId)
@@ -25,6 +27,8 @@ type TITLE_MISSING r = (titleMissing :: Unit | r)
 type TITLE_TOO_LONG r = (titleTooLong :: Int | r)
 
 type POST_NOT_FOUND r = (postNotFound :: PostId | r)
+
+type NOT_THE_AUTHOR r = (notTheAuthor :: PostId | r)
 
 -- | Titles longer than this don't fit the front page.
 longestTitle :: Int
@@ -39,6 +43,15 @@ publish { author, title, body } = withSpan "publish post" { author } $ withLogFi
   logPostPublished post
   increment postsPublished {}
   pure post
+
+-- | Takes a post down. Only its author may.
+deletePost :: forall r err. UserId -> PostId -> Mog { | POSTS + LOGGER + GO_CONTEXT + r } (POST_NOT_FOUND + NOT_THE_AUTHOR + err) Unit
+deletePost someone id = withSpan "delete post" { post: id } do
+  post <- findPost id
+  throwUnless { notTheAuthor: id } (post.author == someone)
+  { posts } <- ask
+  posts.delete id # mog
+  logPostDeleted post
 
 findPost :: forall r err. PostId -> Mog { | POSTS + r } (POST_NOT_FOUND + err) Post
 findPost id = do

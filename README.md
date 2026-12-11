@@ -35,6 +35,7 @@ curl -X POST localhost:8080/posts -H "Authorization: Bearer $TOKEN" -H 'content-
   -d '{"title":"Hello, Go","body":"PureScript all the way down."}'
 curl localhost:8080/users
 curl localhost:8080/posts
+curl -X DELETE localhost:8080/posts/1 -H "Authorization: Bearer $TOKEN"   # only the author may
 curl localhost:8080/graphql -H 'content-type: application/json' \
   -d '{"query":"{ users { displayName posts { title } } }"}'
 curl localhost:8080/graphql -H 'content-type: application/json' \
@@ -43,6 +44,20 @@ curl localhost:8080/metrics
 ```
 
 Open http://127.0.0.1:8080/graphql in a browser to try the GraphQL API in Apollo Sandbox (it loads from jsDelivr and Apollo, so the browser needs the internet). `users` and `posts` list the newest 50, newest first; `user(id:)` and `post(id:)` pick one.
+
+The mutations do what the REST routes do:
+
+```graphql
+mutation { signUp(email: "ada@example.com", displayName: "Ada", password: "correct horse") { id } }
+mutation { logIn(email: "ada@example.com", password: "correct horse") { token } }
+mutation { publishPost(title: "Hello, Go", body: "PureScript all the way down.") { id title } }
+mutation { deletePost(id: 1) }
+```
+
+`publishPost` and `deletePost` need a login: copy the token `logIn` answers, open the Headers tab
+below the operation in the Sandbox, and add `Authorization` with the value `Bearer <token>`. Only a
+post's author can delete it. A refused mutation answers with a GraphQL error that says why: "that
+email is already registered", "wrong email or password", "only its author can delete a post".
 
 ## The layers, top down
 
@@ -128,7 +143,7 @@ The server is set up one line per thing it serves, the server last, all of it li
   mog do
     useMiddleware tracing server
     registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions) server
-    serveGraphQL GraphQL.schema { users, posts, clock, logger } server
+    serveGraphQL GraphQL.schema { users, posts, clock, logger, sessions } server
     takeOver @GET @"metrics" (const (Prometheus.metrics prometheus)) server
 ```
 
@@ -138,8 +153,21 @@ Publishing needs a login; the bearer middleware checks the token and hands over 
   , publishPost: authenticated @Claims sessions.verifier { audience } publishPost
 ```
 
-GraphQL (`App.Api.GraphQL`) reads through the same services, so the rules and the logs don't
-depend on how a client asks.
+GraphQL (`App.Api.GraphQL`) reads and writes through the same services, so the rules and the logs
+don't depend on how a client asks. A mutation that needs a login reads the `Authorization` header
+from `requestHeaders`, which prospero-go puts in every resolver's context, and the services'
+errors become GraphQL errors with a reason:
+
+```purescript
+deletePost { id } = do
+  someone <- signedIn
+  Posts.deletePost someone id
+    $> true
+    # handleErrors
+        { postNotFound: \_ -> refuse "no such post"
+        , notTheAuthor: \_ -> refuse "only its author can delete a post"
+        }
+```
 
 ### Services: the rules
 

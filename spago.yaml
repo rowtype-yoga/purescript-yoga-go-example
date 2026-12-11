@@ -69,10 +69,10 @@ workspace:
       ref: v0.6.0
     prospero:
       git: https://github.com/rowtype-yoga/purescript-prospero.git
-      ref: 04d3d27b4bc3542733d56c72762644988343eefc
+      ref: c9c0a2e6debb45f0136dd0001710c4cefc1be53b
     prospero-go:
       git: https://github.com/rowtype-yoga/purescript-prospero.git
-      ref: 04d3d27b4bc3542733d56c72762644988343eefc
+      ref: c9c0a2e6debb45f0136dd0001710c4cefc1be53b
       subdir: packages/prospero-go
     # What prospero's JavaScript adapters need, which the Go package set doesn't have.
     debug: "6.0.2"

@@ -37,6 +37,8 @@ derive newtype instance ReadForeign Email
 derive newtype instance WriteForeign Email
 derive newtype instance Loggable Email
 derive newtype instance ToAttributeValue Email
+derive newtype instance FromInputValue Email
+instance IsGql Transparent "Email" Email
 
 newtype DisplayName = DisplayName String
 
@@ -46,6 +48,7 @@ derive newtype instance Show DisplayName
 derive newtype instance ReadForeign DisplayName
 derive newtype instance WriteForeign DisplayName
 derive newtype instance Loggable DisplayName
+derive newtype instance FromInputValue DisplayName
 instance IsGql Transparent "DisplayName" DisplayName
 
 type User = { id :: UserId, email :: Email, displayName :: DisplayName }

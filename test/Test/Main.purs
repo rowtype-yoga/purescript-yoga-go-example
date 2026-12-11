@@ -114,6 +114,23 @@ postsSpec = describe "Posts" do
   it "says which post it couldn't find" do
     context <- freshContext
     context # failsWith @"postNotFound" (Posts.findPost (PostId 7))
+
+  it "lets an author delete their post" do
+    context <- freshContext
+    post <- succeeds context (Posts.publish draft)
+    succeeds context (Posts.deletePost draft.author post.id)
+    context # failsWith @"postNotFound" (Posts.findPost post.id)
+
+  it "doesn't let anyone else delete it" do
+    context <- freshContext
+    post <- succeeds context (Posts.publish draft)
+    context # failsWith @"notTheAuthor" (Posts.deletePost (UserId 2) post.id)
+    found <- succeeds context (Posts.findPost post.id)
+    found `shouldEqual` post
+
+  it "says which post it couldn't delete" do
+    context <- freshContext
+    context # failsWith @"postNotFound" (Posts.deletePost draft.author (PostId 7))
   where
   draft = { author: UserId 1, title: Title "Hello", body: Body "World" }
 
