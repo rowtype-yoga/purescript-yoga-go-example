@@ -12,10 +12,11 @@ import Data.Maybe (Maybe)
 import Go.Config.YAML as YAML
 import Go.FilePath (FilePath(..))
 import Mog (liftEffect, throw)
+import Yoga.HTTP.Mog (Host, Port)
 import Mog.Layer (MogLayer, layer)
 
 type Config =
-  { server :: { host :: String, port :: Int }
+  { server :: { host :: Host, port :: Port }
   , database :: { path :: String }
   , logging :: { level :: String, format :: String }
   , telemetry :: { service :: String, traces :: String, otlpEndpoint :: Maybe String }

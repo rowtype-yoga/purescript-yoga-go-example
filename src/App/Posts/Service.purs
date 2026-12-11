@@ -12,13 +12,10 @@ import Prelude
 import App.Infrastructure.Clock (Clock)
 import App.Posts.Log (logPostPublished)
 import App.Posts.Repository (PostRepository)
-import App.Posts.Types (Draft, Post, PostId, PublishedAt(..), Title(..))
+import App.Posts.Types (Draft, Post, PostId, Title(..), publishedAtOf)
 import App.Users.Types (UserId)
-import Data.DateTime.Instant (unInstant)
 import Data.Maybe (maybe)
-import Data.Newtype (un)
 import Data.String as String
-import Data.Time.Duration (Milliseconds(..))
 import Effect.Ref (Ref)
 import Go.IO.Context (Context)
 import Go.Log.Slog (Logger)
@@ -43,8 +40,6 @@ publish { author, title, body } = withSpan "publish post" { author } $ withLogFi
   logPostPublished post
   increment postsPublished {}
   pure post
-  where
-  publishedAtOf instant = PublishedAt (un Milliseconds (unInstant instant))
 
 findPost :: forall r err. PostId -> Mog (PostsContext r) (postNotFound :: PostId | err) Post
 findPost id = do

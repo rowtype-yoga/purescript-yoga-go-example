@@ -15,6 +15,8 @@ import Data.Newtype (class Newtype)
 import Go.Crypto.Password (Password)
 import Go.Log.Slog (class Loggable)
 import Go.OTel (class ToAttributeValue)
+import Prospero.InputValue (class FromInputValue)
+import Prospero.Metadata (class IsGql, Transparent)
 import Yoga.JSON (class ReadForeign, class WriteForeign)
 
 newtype UserId = UserId Int
@@ -26,6 +28,8 @@ derive newtype instance ReadForeign UserId
 derive newtype instance WriteForeign UserId
 derive newtype instance Loggable UserId
 derive newtype instance ToAttributeValue UserId
+derive newtype instance FromInputValue UserId
+instance IsGql Transparent "UserId" UserId
 
 newtype Email = Email String
 
@@ -45,6 +49,7 @@ derive newtype instance Show DisplayName
 derive newtype instance ReadForeign DisplayName
 derive newtype instance WriteForeign DisplayName
 derive newtype instance Loggable DisplayName
+instance IsGql Transparent "DisplayName" DisplayName
 
 type User = { id :: UserId, email :: Email, displayName :: DisplayName }
 

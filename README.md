@@ -145,7 +145,8 @@ level=WARN msg="login failed" trace_id=7fc73f0d… span_id=46ae4734… email=ada
 level=INFO msg="post published" author=1 trace_id=4bf92f35… span_id=ed5aca35… post=1 title="Hello, Go"
 ```
 
-Domain values are newtypes, and each one is a log field, a span attribute and JSON by deriving:
+Domain values are newtypes, and each one is a log field, a span attribute, JSON, a GraphQL
+field and argument, and a SQL parameter, so no layer ever unwraps one to hand it on:
 
 ```purescript
 newtype UserId = UserId Int
@@ -153,6 +154,12 @@ newtype UserId = UserId Int
 derive newtype instance Loggable UserId
 derive newtype instance ToAttributeValue UserId
 derive newtype instance WriteForeign UserId
+derive newtype instance FromInputValue UserId
+instance IsGql Transparent "UserId" UserId       -- an Int! in the GraphQL schema
+
+byId = sql ("SELECT … FROM users WHERE id = " ^ arg @UserId @"id")
+
+logInfo "listening" { host: config.server.host, port: address.port }
 ```
 
 ### Repositories

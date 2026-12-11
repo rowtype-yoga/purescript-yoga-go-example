@@ -12,12 +12,12 @@ import Prelude
 import App.Infrastructure.Clock (Clock)
 import App.Posts.Repository (PostRepository)
 import App.Posts.Service as Posts
-import App.Posts.Types (Body(..), Post, PostId(..), Title(..))
+import App.Posts.Types (Body, Post, PostId, Title)
 import App.Users.Repository (UserRepository)
 import App.Users.Service as Users
-import App.Users.Types (DisplayName(..), User, UserId(..))
+import App.Users.Types (DisplayName, User, UserId)
 import Data.Maybe (Maybe(..))
-import Data.Newtype (class Newtype, un)
+import Data.Newtype (class Newtype)
 import Effect.Ref (Ref)
 import Go.IO.Context (Context)
 import Go.Log.Slog (Logger)
@@ -30,12 +30,12 @@ type GraphQLContext = (users :: UserRepository, posts :: PostRepository, clock :
 
 type Resolver = Mog { goContext :: Ref Context | GraphQLContext } (wrongArgumentType :: String)
 
-newtype UserObject = UserObject { id :: Int, displayName :: String, posts :: Resolver (Array PostObject) }
+newtype UserObject = UserObject { id :: UserId, displayName :: DisplayName, posts :: Resolver (Array PostObject) }
 
 derive instance Newtype UserObject _
 instance IsGql Object "User" UserObject
 
-newtype PostObject = PostObject { id :: Int, author :: Int, title :: String, body :: String }
+newtype PostObject = PostObject { id :: PostId, author :: UserId, title :: Title, body :: Body }
 
 derive instance Newtype PostObject _
 instance IsGql Object "Post" PostObject
@@ -43,23 +43,18 @@ instance IsGql Object "Post" PostObject
 schema :: forall gql. GraphQL Resolver gql
 schema = mkGraphQL queries
   where
-  queries :: { user :: { id :: Int } -> Resolver (Maybe UserObject), post :: { id :: Int } -> Resolver (Maybe PostObject) }
+  queries :: { user :: { id :: UserId } -> Resolver (Maybe UserObject), post :: { id :: PostId } -> Resolver (Maybe PostObject) }
   queries =
-    { user: \{ id } -> Users.findUser (UserId id) <#> Just <<< userObject # catch @"userNotFound" \_ -> pure Nothing
-    , post: \{ id } -> Posts.findPost (PostId id) <#> Just <<< postObject # catch @"postNotFound" \_ -> pure Nothing
+    { user: \{ id } -> Users.findUser id <#> Just <<< userObject # catch @"userNotFound" \_ -> pure Nothing
+    , post: \{ id } -> Posts.findPost id <#> Just <<< postObject # catch @"postNotFound" \_ -> pure Nothing
     }
 
 userObject :: User -> UserObject
-userObject user = UserObject
-  { id: un UserId user.id
-  , displayName: un DisplayName user.displayName
-  , posts: Posts.postsBy user.id <#> map postObject
+userObject { id, displayName } = UserObject
+  { id
+  , displayName
+  , posts: Posts.postsBy id <#> map postObject
   }
 
 postObject :: Post -> PostObject
-postObject post = PostObject
-  { id: un PostId post.id
-  , author: un UserId post.author
-  , title: un Title post.title
-  , body: un Body post.body
-  }
+postObject { id, author, title, body } = PostObject { id, author, title, body }

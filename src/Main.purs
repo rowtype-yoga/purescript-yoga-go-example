@@ -16,7 +16,6 @@ import App.Infrastructure.Telemetry (telemetryLayer)
 import App.Posts.Repository (PostRepository, sqlitePostRepository)
 import App.Users.Repository (UserRepository, sqliteUserRepository)
 import Data.Either (either)
-import Data.Newtype (un)
 import Data.Time.Duration (Milliseconds(..))
 import Data.Variant as Variant
 import Effect (Effect)
@@ -37,7 +36,7 @@ import Mog (Mog, ask, liftEffect, liftIO)
 import Mog.Layer (MogLayer, backgroundContextLayer, layer, runLayers, wireLayers)
 import Mog.Slog (logInfo)
 import Prospero.GoHTTP (serveGraphQL)
-import Yoga.HTTP.Mog (Host(..), Port(..), addTakeOver, close, createServer, defaultServerOptions, listen, registerAPIWith, useMiddleware)
+import Yoga.HTTP.Mog (addTakeOver, close, createServer, defaultServerOptions, listen, registerAPIWith, useMiddleware)
 import Yoga.HTTP.Mog.Telemetry (tracing)
 
 main :: Effect Unit
@@ -91,7 +90,7 @@ serve = do
     registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions) server
     serveGraphQL GraphQL.schema { users, posts, clock, logger } server
     addTakeOver "GET" "/metrics" (const (Prometheus.metrics prometheus)) server
-  address <- listen { host: Host config.server.host, port: Port config.server.port } server # liftIO
-  logInfo "listening" { host: config.server.host, port: un Port address.port }
+  address <- listen config.server server # liftIO
+  logInfo "listening" { host: config.server.host, port: address.port }
   stopped <- shutdownGracefully (Milliseconds 10000.0) (close server) # liftIO
   logInfo "server stopped" { how: show stopped }

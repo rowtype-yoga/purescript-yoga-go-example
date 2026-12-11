@@ -11,11 +11,10 @@ module App.Users.Repository
 import Prelude
 
 import App.Infrastructure.Database (Database)
-import App.Users.Types (DisplayName(..), Email(..), User, UserId(..))
+import App.Users.Types (DisplayName, Email, User, UserId(..))
 import Data.Array as Array
 import Data.Either (Either, either)
 import Data.Maybe (Maybe, maybe)
-import Data.Newtype (un)
 import Effect (Effect)
 import Effect.Class (liftEffect)
 import Effect.Exception (error)
@@ -23,7 +22,7 @@ import Effect.Ref as Ref
 import Go.Crypto.Password (PasswordHash(..))
 import Go.Database.SQL.Typed (executeSqlOne)
 import Go.IO (IO, throwIO)
-import Yoga.SQL.Types (int, sql, str, (^))
+import Yoga.SQL.Types (arg, sql, (^))
 
 type UserRepository =
   { findById :: UserId -> IO (Maybe User)
@@ -38,20 +37,20 @@ type NewUser = { email :: Email, displayName :: DisplayName, passwordHash :: Pas
 
 sqliteUserRepository :: Database -> UserRepository
 sqliteUserRepository database =
-  { findById: \(UserId id) ->
+  { findById: \id ->
       executeSqlOne @_ @User byId { id } database >>= orThrow
   , findByEmail: \email ->
-      executeSqlOne @_ @UserRow byEmail { email: un Email email } database >>= orThrow <#> map storedUser
-  , insert: \{ email, displayName, passwordHash } ->
-      executeSqlOne @_ @User inserted { email: un Email email, displayName: un DisplayName displayName, passwordHash: un PasswordHash passwordHash } database
+      executeSqlOne @_ @UserRow byEmail { email } database >>= orThrow <#> map storedUser
+  , insert: \newUser ->
+      executeSqlOne @_ @User inserted newUser database
         >>= orThrow
         >>= maybe (throwIO (error "INSERT … RETURNING returned no row")) pure
   }
   where
-  byId = sql ("SELECT id, email, display_name AS displayName FROM users WHERE id = " ^ int @"id")
-  byEmail = sql ("SELECT id, email, display_name AS displayName, password_hash AS passwordHash FROM users WHERE email = " ^ str @"email")
+  byId = sql ("SELECT id, email, display_name AS displayName FROM users WHERE id = " ^ arg @UserId @"id")
+  byEmail = sql ("SELECT id, email, display_name AS displayName, password_hash AS passwordHash FROM users WHERE email = " ^ arg @Email @"email")
   inserted = sql
-    ( "INSERT INTO users (email, display_name, password_hash) VALUES (" ^ str @"email" ^ ", " ^ str @"displayName" ^ ", " ^ str @"passwordHash"
+    ( "INSERT INTO users (email, display_name, password_hash) VALUES (" ^ arg @Email @"email" ^ ", " ^ arg @DisplayName @"displayName" ^ ", " ^ arg @PasswordHash @"passwordHash"
         ^ ") RETURNING id, email, display_name AS displayName"
     )
 
