@@ -17,7 +17,7 @@ import Data.Array as Array
 import Effect.Exception (error)
 import Effect.Ref as Ref
 import Go.Crypto.Password (PasswordHash(..))
-import Go.Database.SQL.Typed (executeSqlOne)
+import Go.Database.SQL.Typed (executeSql, executeSqlOne)
 import Go.IO (throwIO)
 import Yoga.SQL.Types (arg, sql, (^))
 
@@ -25,6 +25,7 @@ type UserRepository =
   { findById :: UserId -> IO (Maybe User)
   , findByEmail :: Email -> IO (Maybe StoredUser)
   , insert :: NewUser -> IO User
+  , latest :: Int -> IO (Array User)
   }
 
 type USERS r = (users :: UserRepository | r)
@@ -44,8 +45,10 @@ sqliteUserRepository database =
       executeSqlOne @_ @User inserted newUser database
         >>= orThrow
         >>= maybe (throwIO (error "INSERT … RETURNING returned no row")) pure
+  , latest: \limit -> executeSql @_ @User newestFirst { limit } database >>= orThrow
   }
   where
+  newestFirst = sql ("SELECT id, email, display_name AS displayName FROM users ORDER BY id DESC LIMIT " ^ arg @Int @"limit")
   byId = sql ("SELECT id, email, display_name AS displayName FROM users WHERE id = " ^ arg @UserId @"id")
   byEmail = sql ("SELECT id, email, display_name AS displayName, password_hash AS passwordHash FROM users WHERE email = " ^ arg @Email @"email")
   inserted = sql
@@ -70,6 +73,7 @@ inMemoryUserRepository = do
         let user = { id: UserId (Array.length existing + 1), email, displayName }
         Ref.write (Array.snoc existing { user, passwordHash }) stored
         pure user
+    , latest: \limit -> Ref.read stored <#> map _.user >>> Array.reverse >>> Array.take limit # liftEffect
     }
 
 orThrow :: forall problem a. Show problem => Either problem a -> IO a

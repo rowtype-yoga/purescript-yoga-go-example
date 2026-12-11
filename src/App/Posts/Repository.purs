@@ -22,6 +22,7 @@ type PostRepository =
   { findById :: PostId -> IO (Maybe Post)
   , byAuthor :: UserId -> IO (Array Post)
   , insert :: { author :: UserId, title :: Title, body :: Body, publishedAt :: PublishedAt } -> IO Post
+  , latest :: Int -> IO (Array Post)
   }
 
 type POSTS r = (posts :: PostRepository | r)
@@ -34,9 +35,11 @@ sqlitePostRepository database =
       executeSqlOne @_ @Post inserted draft database
         >>= orThrow
         >>= maybe (throwIO (error "INSERT … RETURNING returned no row")) pure
+  , latest: \limit -> executeSql @_ @Post newestFirst { limit } database >>= orThrow
   }
   where
   columns = "id, author, title, body, published_at AS publishedAt"
+  newestFirst = sql (("SELECT " <> columns <> " FROM posts ORDER BY published_at DESC, id DESC LIMIT ") ^ arg @Int @"limit")
   byId = sql (("SELECT " <> columns <> " FROM posts WHERE id = ") ^ arg @PostId @"id")
   byAuthor = sql (("SELECT " <> columns <> " FROM posts WHERE author = ") ^ arg @UserId @"author" ^ " ORDER BY published_at DESC")
   inserted = sql
@@ -55,6 +58,7 @@ inMemoryPostRepository = do
         let post = { id: PostId (Array.length existing + 1), author, title, body, publishedAt }
         Ref.write (Array.snoc existing post) stored
         pure post
+    , latest: \limit -> Ref.read stored <#> Array.reverse >>> Array.take limit # liftEffect
     }
 
 orThrow :: forall problem a. Show problem => Either problem a -> IO a

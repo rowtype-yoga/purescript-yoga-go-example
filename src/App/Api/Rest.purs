@@ -32,11 +32,15 @@ type LogIn = Route POST "sessions"
   { body :: JSON { email :: Email, password :: String } }
   (created :: { body :: { token :: String } }, unauthorized :: Problem)
 
+type ListUsers = Route GET "users" {} (ok :: { body :: Array User })
+
 type GetUser = Route GET ("users" / "id" : Int) {} (ok :: { body :: User }, notFound :: Problem)
 
 type PublishPost = Route POST "posts"
   { body :: JSON { title :: Title, body :: Body } }
   (created :: { body :: Post }, unprocessableEntity :: Problem)
+
+type ListPosts = Route GET "posts" {} (ok :: { body :: Array Post })
 
 type GetPost = Route GET ("posts" / "id" : Int) {} (ok :: { body :: Post }, notFound :: Problem)
 
@@ -47,8 +51,10 @@ type Readiness = Route GET "readyz" {} (ok :: { body :: { status :: String } }, 
 type API =
   { signUp :: SignUp
   , logIn :: LogIn
+  , listUsers :: ListUsers
   , getUser :: GetUser
   , publishPost :: PublishPost
+  , listPosts :: ListPosts
   , getPost :: GetPost
   , liveness :: Liveness
   , readiness :: Readiness
@@ -61,8 +67,10 @@ restHandlers
   :: Sessions
   -> { signUp :: Handler SignUp RestContext
      , logIn :: Handler LogIn RestContext
+     , listUsers :: Handler ListUsers RestContext
      , getUser :: Handler GetUser RestContext
      , publishPost :: Handler PublishPost RestContext
+     , listPosts :: Handler ListPosts RestContext
      , getPost :: Handler GetPost RestContext
      , liveness :: Handler Liveness RestContext
      , readiness :: Handler Readiness RestContext
@@ -70,8 +78,10 @@ restHandlers
 restHandlers sessions =
   { signUp
   , logIn
+  , listUsers
   , getUser
   , publishPost: authenticated @Claims sessions.verifier { audience } publishPost
+  , listPosts
   , getPost
   , liveness
   , readiness
@@ -92,6 +102,11 @@ logIn = handle do
   Token token <- sessions.start user # mog
   respond @"created" { token }
 
+listUsers :: Handler ListUsers RestContext
+listUsers = handle do
+  users <- Users.newestUsers
+  respond @"ok" users
+
 getUser :: Handler GetUser RestContext
 getUser = handle do
   { path } <- ask
@@ -108,6 +123,11 @@ publishPost = handle do
         , titleTooLong: \_ -> reject @"unprocessableEntity" { error: "a title has at most " <> show longestTitle <> " characters" }
         }
   respond @"created" post
+
+listPosts :: Handler ListPosts RestContext
+listPosts = handle do
+  posts <- Posts.newestPosts
+  respond @"ok" posts
 
 getPost :: Handler GetPost RestContext
 getPost = handle do

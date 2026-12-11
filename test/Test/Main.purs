@@ -66,11 +66,19 @@ usersSpec = describe "Users" do
     context # failsWith @"wrongCredentials" (Users.logIn { email: ada.email, password: Password "guess" })
     context # failsWith @"wrongCredentials" (Users.logIn { email: Email "bob@example.com", password: ada.password })
 
+  it "lists users, newest first" do
+    context <- freshContext
+    first <- succeeds context (Users.register ada)
+    second <- succeeds context (Users.register bob)
+    newest <- succeeds context Users.newestUsers
+    map _.id newest `shouldEqual` [ second.id, first.id ]
+
   it "says which user it couldn't find" do
     context <- freshContext
     context # failsWith @"userNotFound" (Users.findUser (UserId 42))
   where
   ada = { email: Email "ada@example.com", displayName: DisplayName "Ada", password: Password "correct horse" }
+  bob = { email: Email "bob@example.com", displayName: DisplayName "Bob", password: Password "battery staple" }
 
 postsSpec :: Spec Unit
 postsSpec = describe "Posts" do
@@ -95,6 +103,13 @@ postsSpec = describe "Posts" do
     second <- succeeds context (Posts.publish draft { title = Title "Second" })
     byAuthor <- succeeds context (Posts.postsBy draft.author)
     map _.id byAuthor `shouldEqual` [ second.id, first.id ]
+
+  it "lists everyone's posts, newest first" do
+    context <- freshContext
+    first <- succeeds context (Posts.publish draft)
+    second <- succeeds context (Posts.publish draft { author = UserId 2, title = Title "Elsewhere" })
+    newest <- succeeds context Posts.newestPosts
+    map _.id newest `shouldEqual` [ second.id, first.id ]
 
   it "says which post it couldn't find" do
     context <- freshContext

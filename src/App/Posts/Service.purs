@@ -1,4 +1,5 @@
--- | What the service does with posts: publish a draft, find a post, list an author's posts.
+-- | What the service does with posts: publish a draft, find a post, list an author's posts and
+-- | the newest ones.
 module App.Posts.Service
   ( TITLE_MISSING
   , TITLE_TOO_LONG
@@ -6,6 +7,7 @@ module App.Posts.Service
   , publish
   , findPost
   , postsBy
+  , newestPosts
   , longestTitle
   ) where
 
@@ -47,6 +49,16 @@ postsBy :: forall r err. UserId -> Mog { | POSTS + r } err (Array Post)
 postsBy author = do
   { posts } <- ask
   posts.byAuthor author # mog
+
+-- | The posts published last, newest first, at most a page of them.
+newestPosts :: forall r err. Mog { | POSTS + r } err (Array Post)
+newestPosts = do
+  { posts } <- ask
+  posts.latest postsPerList # mog
+
+-- | How many posts a list answers with.
+postsPerList :: Int
+postsPerList = 50
 
 checkTitle :: forall ctx err. Title -> Mog ctx (TITLE_MISSING + TITLE_TOO_LONG + err) Unit
 checkTitle (Title title) = do

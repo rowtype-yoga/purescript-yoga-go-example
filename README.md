@@ -33,12 +33,16 @@ TOKEN=$(curl -s -X POST localhost:8080/sessions -H 'content-type: application/js
   -d '{"email":"ada@example.com","password":"correct horse"}' | jq -r .token)
 curl -X POST localhost:8080/posts -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"title":"Hello, Go","body":"PureScript all the way down."}'
+curl localhost:8080/users
+curl localhost:8080/posts
 curl localhost:8080/graphql -H 'content-type: application/json' \
-  -d '{"query":"{ user(id: 1) { displayName posts { title } } }"}'
+  -d '{"query":"{ users { displayName posts { title } } }"}'
+curl localhost:8080/graphql -H 'content-type: application/json' \
+  -d '{"query":"{ posts { title author { displayName } } }"}'
 curl localhost:8080/metrics
 ```
 
-Open http://127.0.0.1:8080/graphql in a browser to try the GraphQL API in Apollo Sandbox (it loads from jsDelivr and Apollo, so the browser needs the internet).
+Open http://127.0.0.1:8080/graphql in a browser to try the GraphQL API in Apollo Sandbox (it loads from jsDelivr and Apollo, so the browser needs the internet). `users` and `posts` list the newest 50, newest first; `user(id:)` and `post(id:)` pick one.
 
 ## The layers, top down
 

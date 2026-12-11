@@ -8,6 +8,7 @@ module App.Users.Service
   , register
   , logIn
   , findUser
+  , newestUsers
   ) where
 
 import Mog.Prelude
@@ -54,6 +55,16 @@ findUser :: forall r err. UserId -> Mog { | USERS + r } (USER_NOT_FOUND + err) U
 findUser id = do
   { users } <- ask
   users.findById id # mog >>= note { userNotFound: id }
+
+-- | The users who signed up last, newest first, at most a page of them.
+newestUsers :: forall r err. Mog { | USERS + r } err (Array User)
+newestUsers = do
+  { users } <- ask
+  users.latest usersPerList # mog
+
+-- | How many users a list answers with.
+usersPerList :: Int
+usersPerList = 50
 
 registrations :: Counter ()
 registrations = counter @"users.registered" "Users who signed up"
