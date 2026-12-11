@@ -18,7 +18,7 @@ type Config =
   , database :: { path :: String }
   , logging :: { level :: String, format :: String }
   , telemetry :: { service :: String, traces :: String, otlpEndpoint :: Maybe String }
-  , auth :: { signingSecret :: String, tokenLifetimeMinutes :: Number }
+  , auth :: { signingSecret :: String, tokenLifetimeMinutes :: Number, cookieSecret :: String, secureCookies :: Boolean }
   }
 
 type CONFIG r = (config :: Config | r)

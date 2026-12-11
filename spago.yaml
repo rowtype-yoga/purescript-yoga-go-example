@@ -12,6 +12,7 @@ package:
     - go-bytes
     - go-config
     - go-crypto
+    - go-http
     - go-io
     - go-jwt
     - go-os
@@ -69,10 +70,10 @@ workspace:
       ref: v0.6.0
     prospero:
       git: https://github.com/rowtype-yoga/purescript-prospero.git
-      ref: c9c0a2e6debb45f0136dd0001710c4cefc1be53b
+      ref: e2cd471daf5116704e0b2708769b814984223087
     prospero-go:
       git: https://github.com/rowtype-yoga/purescript-prospero.git
-      ref: c9c0a2e6debb45f0136dd0001710c4cefc1be53b
+      ref: e2cd471daf5116704e0b2708769b814984223087
       subdir: packages/prospero-go
     # What prospero's JavaScript adapters need, which the Go package set doesn't have.
     debug: "6.0.2"

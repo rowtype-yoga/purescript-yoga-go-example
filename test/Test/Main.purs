@@ -3,6 +3,8 @@ module Test.Main where
 
 import Mog.Prelude
 
+import App.Api.Sessions (Sessions, sessionsFrom)
+import App.Api.Sessions as Sessions
 import App.Infrastructure.Clock (CLOCK, stoppedAt)
 import App.Posts.Repository (POSTS, inMemoryPostRepository)
 import App.Posts.Service as Posts
@@ -24,6 +26,7 @@ import Type.Proxy (Proxy(..))
 import Test.Spec.Assertions (fail)
 import Effect.Ref as Ref
 import Go.Crypto.Password (Password(..))
+import Go.JWT (Token(..))
 import Go.IO (toAff)
 import Go.IO.Context (background)
 import Go.Log.Slog as Slog
@@ -38,6 +41,7 @@ main :: Effect Unit
 main = runSpecAndExitProcess [ consoleReporter ] do
   usersSpec
   postsSpec
+  sessionsSpec
 
 type TestContext = { | USERS + POSTS + CLOCK + LOGGER + GO_CONTEXT + () }
 
@@ -161,3 +165,50 @@ failsWith action context = do
   case outcome of
     Right true -> pure unit
     _ -> fail ("expected the action to fail with " <> reflectSymbol (Proxy :: Proxy label))
+
+sessionsSpec :: Spec Unit
+sessionsSpec = describe "Sessions" do
+  it "signs a browser in by the session cookie logIn sets" do
+    let sessions = sessionsWith false
+    token <- sessions.start someone # liftEffect
+    cookie <- sessions.cookie.remember token # liftEffect
+    signedIn sessions { authorization: Nothing, cookie: Just (cookieValue cookie) } >>= shouldEqual (Right someone.id)
+
+  it "signs an API client in by its Authorization: Bearer token" do
+    let sessions = sessionsWith false
+    Token token <- sessions.start someone # liftEffect
+    signedIn sessions { authorization: Just ("Bearer " <> token), cookie: Nothing } >>= shouldEqual (Right someone.id)
+
+  it "refuses a request without a session" do
+    signedIn (sessionsWith false) { authorization: Nothing, cookie: Nothing } >>= shouldEqual (Left "log in first")
+
+  it "refuses a cookie it didn't seal" do
+    signedIn (sessionsWith false) { authorization: Nothing, cookie: Just "forged" } >>= shouldEqual (Left "log in first")
+
+  it "keeps the cookie from scripts and other sites, and off plain HTTP only when told to" do
+    let sessions = sessionsWith false
+    cookie <- sessions.start someone >>= sessions.cookie.remember # liftEffect
+    cookie `shouldSatisfyAll` [ String.contains (String.Pattern "; HttpOnly"), String.contains (String.Pattern "; SameSite=Lax"), not <<< String.contains (String.Pattern "Secure") ]
+    secureCookie <- (sessionsWith true).start someone >>= (sessionsWith true).cookie.remember # liftEffect
+    secureCookie `shouldSatisfyAll` [ String.contains (String.Pattern "; Secure") ]
+
+  it "logs out by clearing the cookie" do
+    (sessionsWith false).cookie.forget `shouldSatisfyAll` [ String.contains (String.Pattern "session=;"), String.contains (String.Pattern "Max-Age=0") ]
+  where
+  someone = { id: UserId 7, email: Email "ada@example.com", displayName: DisplayName "Ada" }
+
+  sessionsWith secureCookies = unsafePartial case sessionsFrom settings of
+    Right sessions -> sessions
+    where
+    settings = { signingSecret: "a test secret of at least thirty-two bytes", tokenLifetimeMinutes: 5.0, cookieSecret: "a test cookie secret", secureCookies }
+
+  cookieValue cookie = String.drop (String.length "session=") cookie # String.split (String.Pattern ";") # Array.head # fromMaybe ""
+
+  shouldSatisfyAll text checks = for_ checks \check -> unless (check text) (fail ("unexpected cookie: " <> text))
+
+-- | Who the credentials sign in, or why not.
+signedIn :: Sessions -> { authorization :: Maybe String, cookie :: Maybe String } -> Aff (Either String UserId)
+signedIn sessions credentials = do
+  goContext <- Ref.new background # liftEffect
+  outcome <- runMog { sessions, goContext } (Sessions.signedIn credentials <#> Right # handleErrors { notSignedIn: pure <<< Left }) # toAff
+  pure (either (const (Left "failed")) identity outcome)

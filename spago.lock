@@ -15,6 +15,7 @@
             "go-bytes",
             "go-config",
             "go-crypto",
+            "go-http",
             "go-io",
             "go-jwt",
             "go-os",
@@ -1005,11 +1006,11 @@
       "node-url": "7.0.1",
       "prospero": {
         "git": "https://github.com/rowtype-yoga/purescript-prospero.git",
-        "ref": "c9c0a2e6debb45f0136dd0001710c4cefc1be53b"
+        "ref": "e2cd471daf5116704e0b2708769b814984223087"
       },
       "prospero-go": {
         "git": "https://github.com/rowtype-yoga/purescript-prospero.git",
-        "ref": "c9c0a2e6debb45f0136dd0001710c4cefc1be53b",
+        "ref": "e2cd471daf5116704e0b2708769b814984223087",
         "subdir": "packages/prospero-go"
       },
       "ref-lifted": {
@@ -2384,7 +2385,7 @@
     "prospero": {
       "type": "git",
       "url": "https://github.com/rowtype-yoga/purescript-prospero.git",
-      "rev": "c9c0a2e6debb45f0136dd0001710c4cefc1be53b",
+      "rev": "e2cd471daf5116704e0b2708769b814984223087",
       "dependencies": [
         "aff",
         "arrays",
@@ -2425,7 +2426,7 @@
     "prospero-go": {
       "type": "git",
       "url": "https://github.com/rowtype-yoga/purescript-prospero.git",
-      "rev": "c9c0a2e6debb45f0136dd0001710c4cefc1be53b",
+      "rev": "e2cd471daf5116704e0b2708769b814984223087",
       "subdir": "packages/prospero-go",
       "dependencies": [
         "aff",

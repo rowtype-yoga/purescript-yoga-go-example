@@ -13,3 +13,5 @@ telemetry:
 auth:
   signingSecret: "change me: at least thirty-two bytes of secret"
   tokenLifetimeMinutes: 60
+  cookieSecret: "change me too: sealing the browser's session cookie"
+  secureCookies: false  # true when the service is served over HTTPS

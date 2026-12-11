@@ -29,13 +29,14 @@ import Go.Crypto.Password (hashPassword, verifyPassword)
 ```bash
 curl -X POST localhost:8080/users -H 'content-type: application/json' \
   -d '{"email":"ada@example.com","displayName":"Ada","password":"correct horse"}'
-TOKEN=$(curl -s -X POST localhost:8080/sessions -H 'content-type: application/json' \
-  -d '{"email":"ada@example.com","password":"correct horse"}' | jq -r .token)
-curl -X POST localhost:8080/posts -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+curl -c cookies -X POST localhost:8080/sessions -H 'content-type: application/json' \
+  -d '{"email":"ada@example.com","password":"correct horse"}'   # sets the session cookie, answers a token too
+curl -b cookies -X POST localhost:8080/posts -H 'content-type: application/json' \
   -d '{"title":"Hello, Go","body":"PureScript all the way down."}'
 curl localhost:8080/users
 curl localhost:8080/posts
-curl -X DELETE localhost:8080/posts/1 -H "Authorization: Bearer $TOKEN"   # only the author may
+curl -b cookies -X DELETE localhost:8080/posts/1   # only the author may
+curl -b cookies -c cookies -X DELETE localhost:8080/sessions   # logs out
 curl localhost:8080/graphql -H 'content-type: application/json' \
   -d '{"query":"{ users { displayName posts { title } } }"}'
 curl localhost:8080/graphql -H 'content-type: application/json' \
@@ -50,13 +51,17 @@ The mutations do what the REST routes do:
 ```graphql
 mutation { signUp(email: "ada@example.com", displayName: "Ada", password: "correct horse") { id } }
 mutation { logIn(email: "ada@example.com", password: "correct horse") { token } }
+{ me { displayName } }
 mutation { publishPost(title: "Hello, Go", body: "PureScript all the way down.") { id title } }
 mutation { deletePost(id: 1) }
+mutation { logOut }
 ```
 
-`publishPost` and `deletePost` need a login: copy the token `logIn` answers, open the Headers tab
-below the operation in the Sandbox, and add `Authorization` with the value `Bearer <token>`. Only a
-post's author can delete it. A refused mutation answers with a GraphQL error that says why: "that
+In the Sandbox, run `logIn` once, then everything works: it sets a session cookie (sealed,
+`HttpOnly`, `SameSite=Lax`) that the browser sends with every query after it, so `me`,
+`publishPost` and `deletePost` know who you are, until `logOut` clears it. A client that isn't a
+browser sends the token `logIn` answers as `Authorization: Bearer <token>` instead. Only a post's
+author can delete it. A refused mutation answers with a GraphQL error that says why: "that
 email is already registered", "wrong email or password", "only its author can delete a post".
 
 ## The layers, top down
@@ -142,20 +147,28 @@ The server is set up one line per thing it serves, the server last, all of it li
 ```purescript
   mog do
     useMiddleware tracing server
-    registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions) server
+    registerAPIWith @API { users, posts, clock, logger, sessions, database } restHandlers server
     serveGraphQL GraphQL.schema { users, posts, clock, logger, sessions } server
     takeOver @GET @"metrics" (const (Prometheus.metrics prometheus)) server
 ```
 
-Publishing needs a login; the bearer middleware checks the token and hands over its claims:
+Publishing needs a login. The route asks for the session cookie and the `Authorization` header,
+and `signedIn` takes whichever it finds:
 
 ```purescript
-  , publishPost: authenticated @Claims sessions.verifier { audience } publishPost
+type PublishPost = Route POST "posts"
+  { headers :: { authorization :: Maybe String }, cookies :: { session :: Maybe String }, body :: JSON { title :: Title, body :: Body } }
+  (created :: { body :: Post }, unprocessableEntity :: Problem, unauthorized :: Problem)
+
+publishPost = handle do
+  { body: { title, body }, headers, cookies } <- ask
+  author <- signedIn { authorization: headers.authorization, cookie: cookies.session }
 ```
 
 GraphQL (`App.Api.GraphQL`) reads and writes through the same services, so the rules and the logs
-don't depend on how a client asks. A mutation that needs a login reads the `Authorization` header
-from `requestHeaders`, which prospero-go puts in every resolver's context, and the services'
+don't depend on how a client asks. A mutation that needs a login reads the session cookie or the
+`Authorization` header from `requestHeaders`, which prospero-go puts in every resolver's context
+(`logIn` sets the cookie with `responseHeaders.set "Set-Cookie" …`), and the services'
 errors become GraphQL errors with a reason:
 
 ```purescript

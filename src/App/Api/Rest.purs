@@ -8,7 +8,8 @@ module App.Api.Rest
 
 import Yoga.HTTP.Mog.Prelude
 
-import App.Api.Sessions (Claims, SESSIONS, Sessions, audience, signedInUser)
+import App.Api.Sessions (SESSIONS)
+import App.Api.Sessions as Sessions
 import App.Infrastructure.Clock (CLOCK)
 import App.Infrastructure.Database (DATABASE)
 import App.Posts.Repository (POSTS)
@@ -20,7 +21,9 @@ import App.Users.Service as Users
 import App.Users.Types (DisplayName, Email, User, UserId(..))
 import Go.Crypto.Password (Password(..))
 import Go.Database.SQL as SQL
-import Go.JWT (Token(..), Verified)
+import Go.JWT (Token(..))
+import Yoga.HTTP.API.Route.Response (Response)
+import Yoga.HTTP.Mog.Route.Handler (respondWith)
 
 type Problem = { body :: { error :: String } }
 
@@ -28,19 +31,30 @@ type SignUp = Route POST "users"
   { body :: JSON { email :: Email, displayName :: DisplayName, password :: String } }
   (created :: { body :: User }, conflict :: Problem)
 
+-- | A browser that signs in is signed in from then on by its session cookie; an API client sends
+-- | the token it gets back as `Authorization: Bearer <token>`.
 type LogIn = Route POST "sessions"
   { body :: JSON { email :: Email, password :: String } }
-  (created :: { body :: { token :: String } }, unauthorized :: Problem)
+  (created :: { headers :: SetCookie, body :: { token :: String } }, unauthorized :: Problem)
+
+type LogOut = Route DELETE "sessions" {} (noContent :: { headers :: SetCookie })
+
+type SetCookie = { "Set-Cookie" :: String }
+
+type UNAUTHORIZED r = (unauthorized :: Response () { error :: String } | r)
+
+-- | Who a request says it is: its session cookie, or an `Authorization: Bearer` header.
+type Credentials = { headers :: { authorization :: Maybe String }, cookies :: { session :: Maybe String } }
 
 type ListUsers = Route GET "users" {} (ok :: { body :: Array User })
 
 type GetUser = Route GET ("users" / "id" : Int) {} (ok :: { body :: User }, notFound :: Problem)
 
 type PublishPost = Route POST "posts"
-  { body :: JSON { title :: Title, body :: Body } }
-  (created :: { body :: Post }, unprocessableEntity :: Problem)
+  { headers :: { authorization :: Maybe String }, cookies :: { session :: Maybe String }, body :: JSON { title :: Title, body :: Body } }
+  (created :: { body :: Post }, unprocessableEntity :: Problem, unauthorized :: Problem)
 
-type DeletePost = Route DELETE ("posts" / "id" : Int) {} (noContent :: {}, notFound :: Problem, forbidden :: Problem)
+type DeletePost = Route DELETE ("posts" / "id" : Int) Credentials (noContent :: {}, notFound :: Problem, forbidden :: Problem, unauthorized :: Problem)
 
 type ListPosts = Route GET "posts" {} (ok :: { body :: Array Post })
 
@@ -53,6 +67,7 @@ type Readiness = Route GET "readyz" {} (ok :: { body :: { status :: String } }, 
 type API =
   { signUp :: SignUp
   , logIn :: LogIn
+  , logOut :: LogOut
   , listUsers :: ListUsers
   , getUser :: GetUser
   , publishPost :: PublishPost
@@ -67,9 +82,9 @@ type API =
 type RestContext = USERS + POSTS + CLOCK + LOGGER + SESSIONS + DATABASE + ()
 
 restHandlers
-  :: Sessions
-  -> { signUp :: Handler SignUp RestContext
+  :: { signUp :: Handler SignUp RestContext
      , logIn :: Handler LogIn RestContext
+     , logOut :: Handler LogOut RestContext
      , listUsers :: Handler ListUsers RestContext
      , getUser :: Handler GetUser RestContext
      , publishPost :: Handler PublishPost RestContext
@@ -79,13 +94,14 @@ restHandlers
      , liveness :: Handler Liveness RestContext
      , readiness :: Handler Readiness RestContext
      }
-restHandlers sessions =
+restHandlers =
   { signUp
   , logIn
+  , logOut
   , listUsers
   , getUser
-  , publishPost: authenticated @Claims sessions.verifier { audience } publishPost
-  , deletePost: authenticated @Claims sessions.verifier { audience } deletePost
+  , publishPost
+  , deletePost
   , listPosts
   , getPost
   , liveness
@@ -104,8 +120,15 @@ logIn = handle do
   { body: { email, password }, sessions } <- ask
   user <- Users.logIn { email, password: Password password }
     # handleErrors { wrongCredentials: \_ -> reject @"unauthorized" { error: "wrong email or password" } }
-  Token token <- sessions.start user # mog
-  respond @"created" { token }
+  session <- sessions.start user # mog
+  cookie <- sessions.cookie.remember session # mog
+  let Token token = session
+  respondWith @"created" { "Set-Cookie": cookie } { token }
+
+logOut :: Handler LogOut RestContext
+logOut = handle do
+  { sessions } <- ask
+  respondWith @"noContent" { "Set-Cookie": sessions.cookie.forget } unit
 
 listUsers :: Handler ListUsers RestContext
 listUsers = handle do
@@ -119,20 +142,22 @@ getUser = handle do
     # handleErrors { userNotFound: \_ -> reject @"notFound" { error: "no such user" } }
   respond @"ok" user
 
-publishPost :: Handler PublishPost (auth :: Verified Claims | RestContext)
+publishPost :: Handler PublishPost RestContext
 publishPost = handle do
-  { body: { title, body }, auth } <- ask
-  post <- Posts.publish { author: signedInUser auth, title, body }
+  { body: { title, body }, headers, cookies } <- ask
+  author <- signedIn { authorization: headers.authorization, cookie: cookies.session }
+  post <- Posts.publish { author, title, body }
     # handleErrors
         { titleMissing: \_ -> reject @"unprocessableEntity" { error: "a post needs a title" }
         , titleTooLong: \_ -> reject @"unprocessableEntity" { error: "a title has at most " <> show longestTitle <> " characters" }
         }
   respond @"created" post
 
-deletePost :: Handler DeletePost (auth :: Verified Claims | RestContext)
+deletePost :: Handler DeletePost RestContext
 deletePost = handle do
-  { path, auth } <- ask
-  Posts.deletePost (signedInUser auth) (PostId path.id)
+  { path, headers, cookies } <- ask
+  someone <- signedIn { authorization: headers.authorization, cookie: cookies.session }
+  Posts.deletePost someone (PostId path.id)
     # handleErrors
         { postNotFound: \_ -> reject @"notFound" { error: "no such post" }
         , notTheAuthor: \_ -> reject @"forbidden" { error: "only its author can delete a post" }
@@ -161,3 +186,11 @@ readiness = handle do
   databaseAnswers <- SQL.ping database # mog <#> isRight
   if databaseAnswers then respond @"ok" { status: "ready" }
   else reject @"serviceUnavailable" { error: "the database doesn't answer" }
+
+-- | The user the request is signed in as, or a 401 that says why not.
+signedIn
+  :: forall r err
+   . { authorization :: Maybe String, cookie :: Maybe String }
+  -> Mog { | SESSIONS + r } (UNAUTHORIZED + err) UserId
+signedIn credentials = Sessions.signedIn credentials
+  # handleErrors { notSignedIn: \reason -> reject @"unauthorized" { error: reason } }

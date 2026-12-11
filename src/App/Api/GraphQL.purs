@@ -4,9 +4,11 @@
 -- |
 -- |   { users { displayName posts { title } } }
 -- |   { posts { title author { displayName posts { title } } } }
--- |   mutation { logIn(email: "ada@example.com", password: "hunter22") { token } }
--- |   mutation { publishPost(title: "Hello", body: "World") { id } }   -- with Authorization: Bearer <token>
+-- |   mutation { logIn(email: "ada@example.com", password: "hunter22") { token } }   -- also sets the session cookie
+-- |   { me { displayName } }
+-- |   mutation { publishPost(title: "Hello", body: "World") { id } }   -- signed in by the cookie, or Authorization: Bearer <token>
 -- |   mutation { deletePost(id: 1) }                                    -- likewise; only the author may
+-- |   mutation { logOut }
 module App.Api.GraphQL
   ( GraphQLContext
   , schema
@@ -14,7 +16,8 @@ module App.Api.GraphQL
 
 import Mog.Prelude
 
-import App.Api.Sessions (Claims, SESSIONS, audience, signedInUser)
+import App.Api.Sessions (SESSIONS, sessionCookieName)
+import App.Api.Sessions as Sessions
 import App.Infrastructure.Clock (CLOCK)
 import App.Posts.Repository (POSTS)
 import App.Posts.Service (longestTitle)
@@ -23,19 +26,18 @@ import App.Posts.Types (Body, Post, PostId, Title)
 import App.Users.Repository (USERS)
 import App.Users.Service as Users
 import App.Users.Types (DisplayName, Email, User, UserId)
-import Data.String (Pattern(..), stripPrefix)
 import Go.Crypto.Password (Password(..))
 import Go.JWT (Token(..))
 import Prospero (class IsGql, GraphQL, Object)
-import Prospero.GoHTTP (REQUEST_HEADERS)
+import Go.Net.HTTP.Cookie (CookieName(..))
+import Prospero.GoHTTP (REQUEST_HEADERS, RESPONSE_HEADERS, RequestHeaders)
 import Prospero.RootResolver (mkGraphQLWithMutations)
-import Yoga.HTTP.Mog.Security (verifyJWT)
 
 -- | What the resolvers take from the service's context.
 type GraphQLContext = USERS + POSTS + CLOCK + LOGGER + SESSIONS + ()
 
 -- | A resolver: it fails with `refused` and a reason the client reads in the GraphQL error.
-type Resolver = Mog { | GO_CONTEXT + REQUEST_HEADERS + GraphQLContext } (wrongArgumentType :: String, refused :: String)
+type Resolver = Mog { | GO_CONTEXT + REQUEST_HEADERS + RESPONSE_HEADERS + GraphQLContext } (wrongArgumentType :: String, refused :: String)
 
 newtype UserObject = UserObject { id :: UserId, displayName :: DisplayName, posts :: Resolver (Array PostObject) }
 
@@ -60,12 +62,14 @@ schema = mkGraphQLWithMutations queries mutations
        , posts :: Resolver (Array PostObject)
        , user :: { id :: UserId } -> Resolver (Maybe UserObject)
        , post :: { id :: PostId } -> Resolver (Maybe PostObject)
+       , me :: Resolver (Maybe UserObject)
        }
   queries =
     { users: Users.newestUsers <#> map userObject
     , posts: Posts.newestPosts <#> map postObject
     , user: \{ id } -> Users.findUser id <#> Just <<< userObject # handleErrors { userNotFound: \_ -> pure Nothing }
     , post: \{ id } -> Posts.findPost id <#> Just <<< postObject # handleErrors { postNotFound: \_ -> pure Nothing }
+    , me
     }
 
   mutations
@@ -73,12 +77,14 @@ schema = mkGraphQLWithMutations queries mutations
        , logIn :: { email :: Email, password :: String } -> Resolver SessionObject
        , publishPost :: { title :: Title, body :: Body } -> Resolver PostObject
        , deletePost :: { id :: PostId } -> Resolver Boolean
+       , logOut :: Resolver Boolean
        }
   mutations =
     { signUp
     , logIn
     , publishPost
     , deletePost
+    , logOut
     }
 
 signUp :: { email :: Email, displayName :: DisplayName, password :: String } -> Resolver UserObject
@@ -91,9 +97,28 @@ logIn :: { email :: Email, password :: String } -> Resolver SessionObject
 logIn { email, password } = do
   user <- Users.logIn { email, password: Password password }
     # handleErrors { wrongCredentials: \_ -> refuse "wrong email or password" }
-  { sessions } <- ask
-  Token token <- sessions.start user # mog
+  { sessions, responseHeaders } <- ask
+  session <- sessions.start user # mog
+  cookie <- sessions.cookie.remember session # mog
+  responseHeaders.set "Set-Cookie" cookie # mog
+  let Token token = session
   pure (SessionObject { token })
+
+-- | Forgets the browser's session: the cookie goes. A bearer token stays valid until it expires.
+logOut :: Resolver Boolean
+logOut = do
+  { sessions, responseHeaders } <- ask
+  responseHeaders.set "Set-Cookie" sessions.cookie.forget # mog
+  pure true
+
+-- | Whoever the request is signed in as, or nothing.
+me :: Resolver (Maybe UserObject)
+me = do
+  { requestHeaders } <- ask
+  someone <- Sessions.signedIn (credentials requestHeaders) <#> Just # handleErrors { notSignedIn: \_ -> pure Nothing }
+  case someone of
+    Nothing -> pure Nothing
+    Just id -> Users.findUser id <#> Just <<< userObject # handleErrors { userNotFound: \_ -> pure Nothing }
 
 publishPost :: { title :: Title, body :: Body } -> Resolver PostObject
 publishPost { title, body } = do
@@ -115,21 +140,17 @@ deletePost { id } = do
         , notTheAuthor: \_ -> refuse "only its author can delete a post"
         }
 
--- | The user whose session token the request's `Authorization: Bearer` header carries.
+-- | The user the request is signed in as: by its session cookie, or an `Authorization: Bearer`
+-- | header from a client that isn't a browser.
 signedIn :: Resolver UserId
 signedIn = do
-  { requestHeaders, sessions } <- ask
-  token <- requestHeaders.header "Authorization" >>= stripPrefix (Pattern "Bearer ")
-    # note { refused: "log in first and send the token as Authorization: Bearer <token>" }
-  verifyJWT @Claims sessions.verifier { audience } (Token token)
-    <#> signedInUser
-    # handleErrors
-        { invalidToken: \_ -> refuse "that session token isn't valid"
-        , tokenExpired: \_ -> refuse "that session has expired; log in again"
-        , tokenNotYetValid: \_ -> refuse "that session token isn't valid yet"
-        , wrongAudience: \_ -> refuse "that session token is for another service"
-        , wrongIssuer: \_ -> refuse "that session token is from another issuer"
-        }
+  { requestHeaders } <- ask
+  Sessions.signedIn (credentials requestHeaders) # handleErrors { notSignedIn: refuse }
+
+credentials :: RequestHeaders -> { authorization :: Maybe String, cookie :: Maybe String }
+credentials requestHeaders = { authorization: requestHeaders.header "Authorization", cookie: requestHeaders.cookie cookieName }
+  where
+  CookieName cookieName = sessionCookieName
 
 refuse :: forall a. String -> Resolver a
 refuse reason = throw { refused: reason }
