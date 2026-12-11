@@ -7,28 +7,22 @@ module App.Api.GraphQL
   , schema
   ) where
 
-import Prelude
+import Mog.Prelude
 
-import App.Infrastructure.Clock (Clock)
-import App.Posts.Repository (PostRepository)
+import App.Infrastructure.Clock (CLOCK)
+import App.Posts.Repository (POSTS)
 import App.Posts.Service as Posts
 import App.Posts.Types (Body, Post, PostId, Title)
-import App.Users.Repository (UserRepository)
+import App.Users.Repository (USERS)
 import App.Users.Service as Users
 import App.Users.Types (DisplayName, User, UserId)
-import Data.Maybe (Maybe(..))
-import Data.Newtype (class Newtype)
-import Effect.Ref (Ref)
-import Go.IO.Context (Context)
-import Go.Log.Slog (Logger)
-import Mog (Mog, catch)
 import Prospero (class IsGql, GraphQL, Object)
 import Prospero.RootResolver (mkGraphQL)
 
 -- | What the resolvers take from the service's context.
-type GraphQLContext = (users :: UserRepository, posts :: PostRepository, clock :: Clock, logger :: Logger)
+type GraphQLContext = USERS + POSTS + CLOCK + LOGGER + ()
 
-type Resolver = Mog { goContext :: Ref Context | GraphQLContext } (wrongArgumentType :: String)
+type Resolver = Mog { | GO_CONTEXT + GraphQLContext } (wrongArgumentType :: String)
 
 newtype UserObject = UserObject { id :: UserId, displayName :: DisplayName, posts :: Resolver (Array PostObject) }
 
@@ -45,8 +39,8 @@ schema = mkGraphQL queries
   where
   queries :: { user :: { id :: UserId } -> Resolver (Maybe UserObject), post :: { id :: PostId } -> Resolver (Maybe PostObject) }
   queries =
-    { user: \{ id } -> Users.findUser id <#> Just <<< userObject # catch @"userNotFound" \_ -> pure Nothing
-    , post: \{ id } -> Posts.findPost id <#> Just <<< postObject # catch @"postNotFound" \_ -> pure Nothing
+    { user: \{ id } -> Users.findUser id <#> Just <<< userObject # handleErrors { userNotFound: \_ -> pure Nothing }
+    , post: \{ id } -> Posts.findPost id <#> Just <<< postObject # handleErrors { postNotFound: \_ -> pure Nothing }
     }
 
 userObject :: User -> UserObject

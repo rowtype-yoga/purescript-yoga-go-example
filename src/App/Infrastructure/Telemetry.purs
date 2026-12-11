@@ -2,50 +2,47 @@
 -- | metrics for Prometheus to scrape at `/metrics`. The layer flushes and shuts it all down when
 -- | the service stops.
 module App.Infrastructure.Telemetry
-  ( telemetryLayer
+  ( TELEMETRY
+  , telemetryLayer
   ) where
 
-import Prelude
+import Mog.Prelude
 
-import App.Config (Config)
-import Data.Either (Either, either)
-import Data.Maybe (Maybe)
+import App.Config (CONFIG)
 import Effect.Exception (error)
-import Effect.Ref (Ref)
 import Go.Error (GoError)
-import Go.IO (IO, throwIO)
-import Go.IO.Context (Context, background)
-import Go.Log.Slog (Logger)
+import Go.IO (throwIO)
+import Go.IO.Context (background)
 import Go.OTel (Sampler(..), SpanExporter, Telemetry, batched, setup, shutdown)
 import Go.OTel.Exporter.OTLPHttp as OTLP
 import Go.OTel.Exporter.Stdout as Stdout
 import Go.Prometheus (Prometheus)
 import Go.Prometheus as Prometheus
-import Mog (ask, liftIO)
-import Mog.Layer (MogLayer, scopedLayer)
-import Mog.Slog (logInfo)
 
-telemetryLayer :: MogLayer (config :: Config, logger :: Logger, goContext :: Ref Context) () (prometheus :: Prometheus, telemetry :: Telemetry)
+type TELEMETRY r = (prometheus :: Prometheus, telemetry :: Telemetry | r)
+
+telemetryLayer :: MogLayer (CONFIG + LOGGER + GO_CONTEXT + ()) () (TELEMETRY + ())
 telemetryLayer = scopedLayer startTelemetry stopTelemetry
   where
   startTelemetry = do
     { config } <- ask
-    prometheus <- Prometheus.new { runtime: true } >>= orThrow # liftIO
-    exporters <- spanExportersFor config.telemetry # liftIO
-    telemetry <- setup
-      { service: config.telemetry.service
-      , sampler: ParentBased AlwaysOn
-      , spans: exporters
-      , metrics: [ Prometheus.metricReader prometheus ]
-      }
-      {}
-      >>= orThrow
-      # liftIO
+    started <- mog do
+      prometheus <- Prometheus.new { runtime: true } >>= orThrow
+      exporters <- spanExportersFor config.telemetry
+      telemetry <- setup
+        { service: config.telemetry.service
+        , sampler: ParentBased AlwaysOn
+        , spans: exporters
+        , metrics: [ Prometheus.metricReader prometheus ]
+        }
+        {}
+        >>= orThrow
+      pure { prometheus, telemetry }
     logInfo "telemetry started" { traces: config.telemetry.traces }
-    pure { prometheus, telemetry }
+    pure started
 
   stopTelemetry { telemetry } = do
-    shutdown background telemetry >>= orThrow # liftIO
+    shutdown background telemetry >>= orThrow # mog
     logInfo "telemetry flushed" {}
 
 spanExportersFor :: forall r. { traces :: String, otlpEndpoint :: Maybe String | r } -> IO (Array SpanExporter)

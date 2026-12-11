@@ -2,21 +2,22 @@
 -- | still.
 module App.Infrastructure.Clock
   ( Clock
+  , CLOCK
   , clockLayer
   , systemClock
   , stoppedAt
   ) where
 
-import Prelude
+import Mog.Prelude
 
 import Data.DateTime.Instant (Instant)
-import Effect (Effect)
 import Effect.Now (now)
-import Mog.Layer (MogLayer, layer)
 
 type Clock = { now :: Effect Instant }
 
-clockLayer :: MogLayer () () (clock :: Clock)
+type CLOCK r = (clock :: Clock | r)
+
+clockLayer :: MogLayer () () (CLOCK + ())
 clockLayer = layer (pure { clock: systemClock })
 
 systemClock :: Clock

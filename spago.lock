@@ -26,6 +26,7 @@
             "maybe",
             "mog",
             "mog-layer",
+            "mog-prelude",
             "mog-slog",
             "newtype",
             "now",
@@ -978,17 +979,22 @@
       "media-types": "6.0.0",
       "mog": {
         "git": "https://github.com/rowtype-yoga/purescript-mog.git",
-        "ref": "v0.1.0",
+        "ref": "v0.2.0",
         "subdir": "packages/mog"
       },
       "mog-layer": {
         "git": "https://github.com/rowtype-yoga/purescript-mog.git",
-        "ref": "v0.1.0",
+        "ref": "v0.2.0",
         "subdir": "packages/mog-layer"
+      },
+      "mog-prelude": {
+        "git": "https://github.com/rowtype-yoga/purescript-mog.git",
+        "ref": "v0.2.0",
+        "subdir": "packages/mog-prelude"
       },
       "mog-slog": {
         "git": "https://github.com/rowtype-yoga/purescript-mog.git",
-        "ref": "v0.1.0",
+        "ref": "v0.2.0",
         "subdir": "packages/mog-slog"
       },
       "node-buffer": "9.0.0",
@@ -1048,7 +1054,7 @@
       },
       "yoga-http-mog": {
         "git": "https://github.com/rowtype-yoga/purescript-yoga-http-mog.git",
-        "ref": "v0.5.1"
+        "ref": "v0.6.0"
       }
     }
   },
@@ -2039,7 +2045,7 @@
     "mog": {
       "type": "git",
       "url": "https://github.com/rowtype-yoga/purescript-mog.git",
-      "rev": "51104e257674267ddefc24b2a981e9d7017bcd08",
+      "rev": "003b1678b4d9773af1f57c9cfa0bee2dd3bb7145",
       "subdir": "packages/mog",
       "dependencies": [
         "effect",
@@ -2047,8 +2053,10 @@
         "exceptions",
         "go-io",
         "go-otel",
+        "maybe",
         "parallel",
         "prelude",
+        "record",
         "refs",
         "tailrec",
         "transformers",
@@ -2058,7 +2066,7 @@
     "mog-layer": {
       "type": "git",
       "url": "https://github.com/rowtype-yoga/purescript-mog.git",
-      "rev": "51104e257674267ddefc24b2a981e9d7017bcd08",
+      "rev": "003b1678b4d9773af1f57c9cfa0bee2dd3bb7145",
       "subdir": "packages/mog-layer",
       "dependencies": [
         "arrays",
@@ -2077,17 +2085,41 @@
         "variant"
       ]
     },
+    "mog-prelude": {
+      "type": "git",
+      "url": "https://github.com/rowtype-yoga/purescript-mog.git",
+      "rev": "003b1678b4d9773af1f57c9cfa0bee2dd3bb7145",
+      "subdir": "packages/mog-prelude",
+      "dependencies": [
+        "effect",
+        "either",
+        "foldable-traversable",
+        "go-io",
+        "go-otel",
+        "go-slog",
+        "maybe",
+        "mog",
+        "mog-layer",
+        "mog-slog",
+        "newtype",
+        "prelude",
+        "refs",
+        "tuples",
+        "typelevel-prelude"
+      ]
+    },
     "mog-slog": {
       "type": "git",
       "url": "https://github.com/rowtype-yoga/purescript-mog.git",
-      "rev": "51104e257674267ddefc24b2a981e9d7017bcd08",
+      "rev": "003b1678b4d9773af1f57c9cfa0bee2dd3bb7145",
       "subdir": "packages/mog-slog",
       "dependencies": [
         "go-otel",
         "go-slog",
         "mog",
         "prelude",
-        "transformers"
+        "transformers",
+        "typelevel-prelude"
       ]
     },
     "newtype": {
@@ -2922,7 +2954,7 @@
     "yoga-http-mog": {
       "type": "git",
       "url": "https://github.com/rowtype-yoga/purescript-yoga-http-mog.git",
-      "rev": "dc84965089668dc0fc1bc2e60dea9503dbb9fde0",
+      "rev": "a8c3646240a906b4be26cf8ac08dc2a0dafe5d38",
       "dependencies": [
         "aff",
         "arrays",
@@ -2943,6 +2975,7 @@
         "go-slog",
         "maybe",
         "mog",
+        "mog-prelude",
         "newtype",
         "now",
         "parallel",

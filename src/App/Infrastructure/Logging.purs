@@ -5,18 +5,16 @@ module App.Infrastructure.Logging
   ( loggingLayer
   ) where
 
-import Prelude
+import Mog.Prelude
 
-import App.Config (Config)
-import Go.Log.Slog (Format(..), Level(..), Logger, Output(..))
+import App.Config (CONFIG)
+import Go.Log.Slog (Format(..), Level(..), Output(..))
 import Go.Log.Slog as Slog
-import Mog (ask, liftEffect)
-import Mog.Layer (MogLayer, layer)
 
-loggingLayer :: MogLayer (config :: Config) () (logger :: Logger)
+loggingLayer :: MogLayer (CONFIG + ()) () (LOGGER + ())
 loggingLayer = layer do
   { config } <- ask
-  logger <- Slog.newLogger (optionsFor config.logging) # liftEffect
+  logger <- Slog.newLogger (optionsFor config.logging) # mog
   pure { logger }
   where
   optionsFor { level, format } =

@@ -2,18 +2,16 @@
 -- | misspelled setting stops the service before it opens a port, with the line that's wrong.
 module App.Config
   ( Config
+  , CONFIG
+  , CONFIG_INVALID
   , configLayer
   ) where
 
-import Prelude
+import Mog.Prelude
 
-import Data.Either (either)
-import Data.Maybe (Maybe)
 import Go.Config.YAML as YAML
 import Go.FilePath (FilePath(..))
-import Mog (liftEffect, throw)
 import Yoga.HTTP.Mog (Host, Port)
-import Mog.Layer (MogLayer, layer)
 
 type Config =
   { server :: { host :: Host, port :: Port }
@@ -23,8 +21,14 @@ type Config =
   , auth :: { signingSecret :: String, tokenLifetimeMinutes :: Number }
   }
 
-configLayer :: MogLayer () (configInvalid :: String) (config :: Config)
+type CONFIG r = (config :: Config | r)
+
+type CONFIG_INVALID r = (configInvalid :: String | r)
+
+configLayer :: MogLayer () (CONFIG_INVALID + ()) (CONFIG + ())
 configLayer = layer do
-  read <- YAML.readFile @Config (FilePath "config.yaml") # liftEffect
-  config <- read # either (throw @"configInvalid" <<< show) pure
+  read <- YAML.readFile @Config (FilePath "config.yaml") # mog
+  config <- read # either invalid pure
   pure { config }
+  where
+  invalid problem = throw { configInvalid: show problem }

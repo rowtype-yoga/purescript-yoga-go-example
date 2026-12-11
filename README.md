@@ -10,7 +10,21 @@ googoo run          # reads config.yaml, creates blog.db, listens on :8080
 googoo test         # the domain rules, against in-memory repositories
 ```
 
-You need googoo 0.1.19-go.6 or newer (`brew install i-am-the-slime/tap/googoo`) and Go 1.27. Until 0.1.19-go.6 is out, use a googoo built from the compiler's main branch.
+You need googoo 0.1.19-go.6 or newer (`brew install i-am-the-slime/tap/googoo`) and Go 1.27.
+
+Every module opens with one import, `Mog.Prelude` (or `Yoga.HTTP.Mog.Prelude` for handlers), plus its
+own domain's modules:
+
+```purescript
+module App.Users.Service where
+
+import Mog.Prelude
+
+import App.Users.Log (logLoginFailed, logUserRegistered)
+import App.Users.Repository (USERS)
+import App.Users.Types (Credentials, Email, Registration, User, UserId)
+import Go.Crypto.Password (hashPassword, verifyPassword)
+```
 
 ```bash
 curl -X POST localhost:8080/users -H 'content-type: application/json' \
@@ -53,18 +67,26 @@ A layer's type says what it needs, how it can fail and what it provides. A scope
 to release what it acquired, and logs like any other `Mog`:
 
 ```purescript
-databaseLayer :: MogLayer (config :: Config, logger :: Logger, goContext :: Ref Context) () (database :: Database)
+databaseLayer :: MogLayer (CONFIG + LOGGER + GO_CONTEXT + ()) () (DATABASE + ())
 databaseLayer = scopedLayer openDatabase closeDatabase
   where
   ...
   closeDatabase { database } = do
-    SQL.close database >>= orThrow # liftIO
+    SQL.close database >>= orThrow # mog
     logInfo "database closed" {}
 ```
 
-A need no layer provides, or a capability two layers provide, is a compile error. On Ctrl-C or
+Each capability has a row alias next to what provides it, `type DATABASE r = (database :: Database | r)`,
+and types add them up with `+`. A need no layer provides, or a capability two layers provide, is a compile error. On Ctrl-C or
 `kill` the server stops and the layers release last first. A bad `config.yaml` stops the service
-before anything opens, with exit status 1.
+before anything opens, with exit status 1. The failure is described with a record of handlers:
+
+```purescript
+  describe = match
+    { configInvalid: \problem -> "config.yaml: " <> problem
+    , exception: message
+    }
+```
 
 ```
 level=INFO msg="database ready" path=blog.db
@@ -90,8 +112,21 @@ signUp :: Handler SignUp RestContext
 signUp = handle do
   { body: { email, displayName, password } } <- ask
   user <- Users.register { email, displayName, password: Password password }
-    # catch @"emailTaken" \_ -> reject @"conflict" { error: "that email is already registered" }
+    # handleErrors { emailTaken: \_ -> reject @"conflict" { error: "that email is already registered" } }
   respond @"created" user
+```
+
+The server is set up subject first, one line per thing it serves:
+
+```purescript
+  sequence_
+    ( [ useMiddleware tracing
+      , registerAPIWith @API { users, posts, clock, logger, sessions, database } (restHandlers sessions)
+      , serveGraphQL GraphQL.schema { users, posts, clock, logger }
+      , takeOver @GET @"metrics" (const (Prometheus.metrics prometheus))
+      ] <@> server
+    )
+    # mog
 ```
 
 Publishing needs a login; the bearer middleware checks the token and hands over its claims:
@@ -106,16 +141,17 @@ depend on how a client asks.
 ### Services: the rules
 
 A service function is a `Mog`: it takes what it needs from its context, and its type lists the
-ways it can fail.
+ways it can fail. Errors get row aliases where they come from, `type EMAIL_TAKEN r = (emailTaken :: Email | r)`,
+and are thrown as one-field records; `mog` lifts an `Effect` or an `IO` at the end of a line.
 
 ```purescript
-register :: forall r err. Registration -> Mog (UsersContext r) (emailTaken :: Email | err) User
+register :: forall r err. Registration -> Mog { | USERS + LOGGER + GO_CONTEXT + r } (EMAIL_TAKEN + err) User
 register { email, displayName, password } = withSpan "register user" { email } do
   { users } <- ask
-  alreadyRegistered <- users.findByEmail email # liftIO
-  when (isJust alreadyRegistered) (throw @"emailTaken" email)
-  passwordHash <- hashPassword password # liftEffect
-  user <- users.insert { email, displayName, passwordHash } # liftIO
+  alreadyRegistered <- users.findByEmail email # mog
+  throwWhen { emailTaken: email } (isJust alreadyRegistered)
+  passwordHash <- hashPassword password # mog
+  user <- users.insert { email, displayName, passwordHash } # mog
   logUserRegistered user
   increment registrations {}
   pure user
@@ -190,7 +226,3 @@ Each request gets a span named after its route (`POST /posts`) that continues th
 docker compose up -d       # Jaeger at http://localhost:16686, OTLP on :4318
 ```
 
-## Before publishing
-
-The `extraPackages` take Mog (mog, mog-slog, mog-layer), yoga-http-mog and prospero from local paths. They go back to git
-tags once those are released.

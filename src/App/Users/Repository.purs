@@ -2,26 +2,23 @@
 -- | in the service, the in-memory one in the tests.
 module App.Users.Repository
   ( UserRepository
+  , USERS
   , StoredUser
   , NewUser
   , sqliteUserRepository
   , inMemoryUserRepository
   ) where
 
-import Prelude
+import Mog.Prelude
 
 import App.Infrastructure.Database (Database)
 import App.Users.Types (DisplayName, Email, User, UserId(..))
 import Data.Array as Array
-import Data.Either (Either, either)
-import Data.Maybe (Maybe, maybe)
-import Effect (Effect)
-import Effect.Class (liftEffect)
 import Effect.Exception (error)
 import Effect.Ref as Ref
 import Go.Crypto.Password (PasswordHash(..))
 import Go.Database.SQL.Typed (executeSqlOne)
-import Go.IO (IO, throwIO)
+import Go.IO (throwIO)
 import Yoga.SQL.Types (arg, sql, (^))
 
 type UserRepository =
@@ -29,6 +26,8 @@ type UserRepository =
   , findByEmail :: Email -> IO (Maybe StoredUser)
   , insert :: NewUser -> IO User
   }
+
+type USERS r = (users :: UserRepository | r)
 
 -- | A user with the hash of their password, which only logging in needs.
 type StoredUser = { user :: User, passwordHash :: PasswordHash }

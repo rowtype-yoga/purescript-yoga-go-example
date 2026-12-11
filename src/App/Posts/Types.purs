@@ -9,14 +9,11 @@ module App.Posts.Types
   , Draft
   ) where
 
-import Prelude
+import Mog.Prelude
 
 import App.Users.Types (UserId)
 import Data.DateTime.Instant (Instant, unInstant)
-import Data.Newtype (class Newtype)
 import Data.Time.Duration (Milliseconds(..))
-import Go.Log.Slog (class Loggable)
-import Go.OTel (class ToAttributeValue)
 import Prospero.InputValue (class FromInputValue)
 import Prospero.Metadata (class IsGql, Transparent)
 import Yoga.JSON (class ReadForeign, class WriteForeign)

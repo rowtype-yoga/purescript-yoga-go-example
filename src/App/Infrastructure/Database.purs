@@ -2,43 +2,40 @@
 -- | tables created if they aren't there yet, and closed when the service stops.
 module App.Infrastructure.Database
   ( Database
+  , DATABASE
   , databaseLayer
   , migrate
   ) where
 
-import Prelude
+import Mog.Prelude
 
-import App.Config (Config)
-import Data.Either (Either, either)
-import Data.Traversable (for_)
+import App.Config (CONFIG)
 import Effect.Exception (error)
-import Effect.Ref (Ref)
 import Go.Database.SQL (Connection, SQL(..), SQLError)
 import Go.Database.SQL as SQL
 import Go.Database.SQL.SQLite as SQLite
 import Go.FilePath (FilePath(..))
-import Go.IO (IO, throwIO)
-import Go.IO.Context (Context)
-import Go.Log.Slog (Logger)
-import Mog (ask, liftEffect, liftIO)
-import Mog.Layer (MogLayer, scopedLayer)
-import Mog.Slog (logInfo)
+import Go.IO (throwIO)
 
 type Database = Connection
 
-databaseLayer :: MogLayer (config :: Config, logger :: Logger, goContext :: Ref Context) () (database :: Database)
+type DATABASE r = (database :: Database | r)
+
+databaseLayer :: MogLayer (CONFIG + LOGGER + GO_CONTEXT + ()) () (DATABASE + ())
 databaseLayer = scopedLayer openDatabase closeDatabase
   where
   openDatabase = do
     { config } <- ask
-    opened <- SQLite.open (FilePath config.database.path) # liftEffect
-    database <- orThrow opened # liftIO
-    migrate database # liftIO
+    database <- mog do
+      opened <- SQLite.open (FilePath config.database.path) # liftEffect
+      database <- orThrow opened
+      migrate database
+      pure database
     logInfo "database ready" { path: config.database.path }
     pure { database }
 
   closeDatabase { database } = do
-    SQL.close database >>= orThrow # liftIO
+    SQL.close database >>= orThrow # mog
     logInfo "database closed" {}
 
 -- | Creates the tables the repositories read and write.

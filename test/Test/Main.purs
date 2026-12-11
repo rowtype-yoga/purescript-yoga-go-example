@@ -1,38 +1,33 @@
 -- | The domain's rules, run against in-memory repositories and a clock that stands still.
 module Test.Main where
 
-import Prelude
+import Mog.Prelude
 
-import App.Infrastructure.Clock (Clock, stoppedAt)
-import App.Posts.Repository (PostRepository, inMemoryPostRepository)
+import App.Infrastructure.Clock (CLOCK, stoppedAt)
+import App.Posts.Repository (POSTS, inMemoryPostRepository)
 import App.Posts.Service as Posts
 import App.Posts.Types (Body(..), PostId(..), PublishedAt(..), Title(..))
-import App.Users.Repository (UserRepository, inMemoryUserRepository)
+import App.Users.Repository (USERS, inMemoryUserRepository)
 import App.Users.Service as Users
 import App.Users.Types (DisplayName(..), Email(..), UserId(..))
 import Data.Array as Array
 import Data.DateTime.Instant (instant)
-import Data.Either (Either(..), either)
 import Data.Maybe (fromJust)
 import Data.String as String
 import Data.Time.Duration (Milliseconds(..))
-import Effect (Effect)
 import Effect.Aff (Aff)
-import Effect.Class (liftEffect)
 import Control.Monad.Error.Class (throwError)
 import Effect.Exception (Error, error)
 import Data.Symbol (class IsSymbol, reflectSymbol)
 import Prim.Row as Row
 import Type.Proxy (Proxy(..))
 import Test.Spec.Assertions (fail)
-import Effect.Ref (Ref)
 import Effect.Ref as Ref
 import Go.Crypto.Password (Password(..))
 import Go.IO (toAff)
-import Go.IO.Context (Context, background)
-import Go.Log.Slog (Logger)
+import Go.IO.Context (background)
 import Go.Log.Slog as Slog
-import Mog (Mog, catch, runMog)
+import Mog (runMog)
 import Partial.Unsafe (unsafePartial)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
@@ -44,13 +39,7 @@ main = runSpecAndExitProcess [ consoleReporter ] do
   usersSpec
   postsSpec
 
-type TestContext =
-  { users :: UserRepository
-  , posts :: PostRepository
-  , clock :: Clock
-  , logger :: Logger
-  , goContext :: Ref Context
-  }
+type TestContext = { | USERS + POSTS + CLOCK + LOGGER + GO_CONTEXT + () }
 
 usersSpec :: Spec Unit
 usersSpec = describe "Users" do
@@ -136,7 +125,7 @@ failsWith
   -> TestContext
   -> Aff Unit
 failsWith action context = do
-  outcome <- runMog context (action $> false # catch @label \_ -> pure true) # toAff
+  outcome <- runMog context (action $> false # onError @label \_ -> pure true) # toAff
   case outcome of
     Right true -> pure unit
     _ -> fail ("expected the action to fail with " <> reflectSymbol (Proxy :: Proxy label))

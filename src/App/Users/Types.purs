@@ -9,12 +9,9 @@ module App.Users.Types
   , Credentials
   ) where
 
-import Prelude
+import Mog.Prelude
 
-import Data.Newtype (class Newtype)
 import Go.Crypto.Password (Password)
-import Go.Log.Slog (class Loggable)
-import Go.OTel (class ToAttributeValue)
 import Prospero.InputValue (class FromInputValue)
 import Prospero.Metadata (class IsGql, Transparent)
 import Yoga.JSON (class ReadForeign, class WriteForeign)

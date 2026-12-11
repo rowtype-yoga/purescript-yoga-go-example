@@ -1,61 +1,57 @@
 -- | What the service does with posts: publish a draft, find a post, list an author's posts.
 module App.Posts.Service
-  ( PostsContext
+  ( TITLE_MISSING
+  , TITLE_TOO_LONG
+  , POST_NOT_FOUND
   , publish
   , findPost
   , postsBy
   , longestTitle
   ) where
 
-import Prelude
+import Mog.Prelude
 
-import App.Infrastructure.Clock (Clock)
+import App.Infrastructure.Clock (CLOCK)
 import App.Posts.Log (logPostPublished)
-import App.Posts.Repository (PostRepository)
+import App.Posts.Repository (POSTS)
 import App.Posts.Types (Draft, Post, PostId, Title(..), publishedAtOf)
 import App.Users.Types (UserId)
-import Data.Maybe (maybe)
 import Data.String as String
-import Effect.Ref (Ref)
-import Go.IO.Context (Context)
-import Go.Log.Slog (Logger)
-import Go.OTel.Metric (Counter, counter, increment)
-import Go.OTel.Trace (withSpan)
-import Mog (Mog, ask, liftEffect, liftIO, throw)
-import Mog.Slog (withLogFields)
 
--- | What the post functions need: the repository, the clock, a logger and the Go context.
-type PostsContext r = { posts :: PostRepository, clock :: Clock, logger :: Logger, goContext :: Ref Context | r }
+type TITLE_MISSING r = (titleMissing :: Unit | r)
+
+type TITLE_TOO_LONG r = (titleTooLong :: Int | r)
+
+type POST_NOT_FOUND r = (postNotFound :: PostId | r)
 
 -- | Titles longer than this don't fit the front page.
 longestTitle :: Int
 longestTitle = 120
 
-publish :: forall r err. Draft -> Mog (PostsContext r) (titleMissing :: Unit, titleTooLong :: Int | err) Post
+publish :: forall r err. Draft -> Mog { | POSTS + CLOCK + LOGGER + GO_CONTEXT + r } (TITLE_MISSING + TITLE_TOO_LONG + err) Post
 publish { author, title, body } = withSpan "publish post" { author } $ withLogFields { author } do
   checkTitle title
   { posts, clock } <- ask
-  publishedAt <- clock.now # liftEffect <#> publishedAtOf
-  post <- posts.insert { author, title, body, publishedAt } # liftIO
+  publishedAt <- clock.now # mog <#> publishedAtOf
+  post <- posts.insert { author, title, body, publishedAt } # mog
   logPostPublished post
   increment postsPublished {}
   pure post
 
-findPost :: forall r err. PostId -> Mog (PostsContext r) (postNotFound :: PostId | err) Post
+findPost :: forall r err. PostId -> Mog { | POSTS + r } (POST_NOT_FOUND + err) Post
 findPost id = do
   { posts } <- ask
-  posts.findById id # liftIO >>= maybe (throw @"postNotFound" id) pure
+  posts.findById id # mog >>= note { postNotFound: id }
 
-postsBy :: forall r err. UserId -> Mog (PostsContext r) err (Array Post)
+postsBy :: forall r err. UserId -> Mog { | POSTS + r } err (Array Post)
 postsBy author = do
   { posts } <- ask
-  posts.byAuthor author # liftIO
+  posts.byAuthor author # mog
 
-checkTitle :: forall ctx err. Title -> Mog ctx (titleMissing :: Unit, titleTooLong :: Int | err) Unit
-checkTitle (Title title)
-  | String.null (String.trim title) = throw @"titleMissing" unit
-  | String.length title > longestTitle = throw @"titleTooLong" (String.length title)
-  | otherwise = pure unit
+checkTitle :: forall ctx err. Title -> Mog ctx (TITLE_MISSING + TITLE_TOO_LONG + err) Unit
+checkTitle (Title title) = do
+  throwWhen { titleMissing: unit } (String.null (String.trim title))
+  throwWhen { titleTooLong: String.length title } (String.length title > longestTitle)
 
 postsPublished :: Counter ()
 postsPublished = counter @"posts.published" "Posts that went out"

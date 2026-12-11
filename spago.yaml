@@ -35,6 +35,7 @@ package:
     - yoga-json
     - variant
     - mog-layer
+    - mog-prelude
     - yoga-sql-types
   run:
     main: Main
@@ -49,19 +50,23 @@ workspace:
   extraPackages:
     mog:
       git: https://github.com/rowtype-yoga/purescript-mog.git
-      ref: v0.1.0
+      ref: v0.2.0
       subdir: packages/mog
     mog-slog:
       git: https://github.com/rowtype-yoga/purescript-mog.git
-      ref: v0.1.0
+      ref: v0.2.0
       subdir: packages/mog-slog
     mog-layer:
       git: https://github.com/rowtype-yoga/purescript-mog.git
-      ref: v0.1.0
+      ref: v0.2.0
       subdir: packages/mog-layer
+    mog-prelude:
+      git: https://github.com/rowtype-yoga/purescript-mog.git
+      ref: v0.2.0
+      subdir: packages/mog-prelude
     yoga-http-mog:
       git: https://github.com/rowtype-yoga/purescript-yoga-http-mog.git
-      ref: v0.5.1
+      ref: v0.6.0
     prospero:
       git: https://github.com/rowtype-yoga/purescript-prospero.git
       ref: 67f58dc1c91d4947aca61eef461d32dc2afab7cc

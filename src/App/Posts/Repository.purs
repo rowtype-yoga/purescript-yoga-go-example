@@ -1,24 +1,21 @@
 -- | Where posts are kept, as a record of functions: SQLite in the service, memory in the tests.
 module App.Posts.Repository
   ( PostRepository
+  , POSTS
   , sqlitePostRepository
   , inMemoryPostRepository
   ) where
 
-import Prelude
+import Mog.Prelude
 
 import App.Infrastructure.Database (Database)
 import App.Posts.Types (Body, Post, PostId(..), PublishedAt, Title)
 import App.Users.Types (UserId)
 import Data.Array as Array
-import Data.Either (Either, either)
-import Data.Maybe (Maybe, maybe)
-import Effect (Effect)
-import Effect.Class (liftEffect)
 import Effect.Exception (error)
 import Effect.Ref as Ref
 import Go.Database.SQL.Typed (executeSql, executeSqlOne)
-import Go.IO (IO, throwIO)
+import Go.IO (throwIO)
 import Yoga.SQL.Types (arg, sql, (^))
 
 type PostRepository =
@@ -26,6 +23,8 @@ type PostRepository =
   , byAuthor :: UserId -> IO (Array Post)
   , insert :: { author :: UserId, title :: Title, body :: Body, publishedAt :: PublishedAt } -> IO Post
   }
+
+type POSTS r = (posts :: PostRepository | r)
 
 sqlitePostRepository :: Database -> PostRepository
 sqlitePostRepository database =

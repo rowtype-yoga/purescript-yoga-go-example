@@ -5,17 +5,12 @@ module App.Users.Log
   , logLoginFailed
   ) where
 
-import Prelude
+import Mog.Prelude
 
 import App.Users.Types (Email, User)
-import Effect.Ref (Ref)
-import Go.IO.Context (Context)
-import Go.Log.Slog (Logger)
-import Mog (Mog)
-import Mog.Slog (logInfo, logWarn)
 
-logUserRegistered :: forall r err. User -> Mog { logger :: Logger, goContext :: Ref Context | r } err Unit
+logUserRegistered :: forall r err. User -> Mog { | LOGGER + GO_CONTEXT + r } err Unit
 logUserRegistered user = logInfo "user registered" { user: user.id, email: user.email }
 
-logLoginFailed :: forall r err. Email -> Mog { logger :: Logger, goContext :: Ref Context | r } err Unit
+logLoginFailed :: forall r err. Email -> Mog { | LOGGER + GO_CONTEXT + r } err Unit
 logLoginFailed email = logWarn "login failed" { email }

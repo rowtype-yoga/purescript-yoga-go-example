@@ -6,29 +6,21 @@ module App.Api.Rest
   , restHandlers
   ) where
 
-import Prelude
+import Yoga.HTTP.Mog.Prelude
 
-import App.Api.Sessions (Claims, Sessions, audience, signedInUser)
-import App.Infrastructure.Clock (Clock)
-import App.Infrastructure.Database (Database)
-import App.Posts.Repository (PostRepository)
+import App.Api.Sessions (Claims, SESSIONS, Sessions, audience, signedInUser)
+import App.Infrastructure.Clock (CLOCK)
+import App.Infrastructure.Database (DATABASE)
+import App.Posts.Repository (POSTS)
 import App.Posts.Service (longestTitle)
 import App.Posts.Service as Posts
 import App.Posts.Types (Body, Post, PostId(..), Title)
-import App.Users.Repository (UserRepository)
+import App.Users.Repository (USERS)
 import App.Users.Service as Users
 import App.Users.Types (DisplayName, Email, User, UserId(..))
-import Data.Either (isRight)
 import Go.Crypto.Password (Password(..))
 import Go.Database.SQL as SQL
 import Go.JWT (Token(..), Verified)
-import Go.Log.Slog (Logger)
-import Mog (ask, catch, liftEffect, liftIO)
-import Yoga.HTTP.Mog (Handler, handle, reject, respond)
-import Yoga.HTTP.Mog.Bearer (authenticated)
-import Yoga.HTTP.Mog.Route (GET, POST, Route)
-import Yoga.HTTP.API.Path (type (/), type (:))
-import Yoga.HTTP.API.Route.Encoding (JSON)
 
 type Problem = { body :: { error :: String } }
 
@@ -63,14 +55,7 @@ type API =
   }
 
 -- | Everything the handlers take from the service's context.
-type RestContext =
-  ( users :: UserRepository
-  , posts :: PostRepository
-  , clock :: Clock
-  , logger :: Logger
-  , sessions :: Sessions
-  , database :: Database
-  )
+type RestContext = USERS + POSTS + CLOCK + LOGGER + SESSIONS + DATABASE + ()
 
 restHandlers
   :: Sessions
@@ -96,37 +81,39 @@ signUp :: Handler SignUp RestContext
 signUp = handle do
   { body: { email, displayName, password } } <- ask
   user <- Users.register { email, displayName, password: Password password }
-    # catch @"emailTaken" \_ -> reject @"conflict" { error: "that email is already registered" }
+    # handleErrors { emailTaken: \_ -> reject @"conflict" { error: "that email is already registered" } }
   respond @"created" user
 
 logIn :: Handler LogIn RestContext
 logIn = handle do
   { body: { email, password }, sessions } <- ask
   user <- Users.logIn { email, password: Password password }
-    # catch @"wrongCredentials" \_ -> reject @"unauthorized" { error: "wrong email or password" }
-  Token token <- sessions.start user # liftEffect
+    # handleErrors { wrongCredentials: \_ -> reject @"unauthorized" { error: "wrong email or password" } }
+  Token token <- sessions.start user # mog
   respond @"created" { token }
 
 getUser :: Handler GetUser RestContext
 getUser = handle do
   { path } <- ask
   user <- Users.findUser (UserId path.id)
-    # catch @"userNotFound" \_ -> reject @"notFound" { error: "no such user" }
+    # handleErrors { userNotFound: \_ -> reject @"notFound" { error: "no such user" } }
   respond @"ok" user
 
 publishPost :: Handler PublishPost (auth :: Verified Claims | RestContext)
 publishPost = handle do
   { body: { title, body }, auth } <- ask
   post <- Posts.publish { author: signedInUser auth, title, body }
-    # catch @"titleMissing" (\_ -> reject @"unprocessableEntity" { error: "a post needs a title" })
-    # catch @"titleTooLong" (\_ -> reject @"unprocessableEntity" { error: "a title has at most " <> show longestTitle <> " characters" })
+    # handleErrors
+        { titleMissing: \_ -> reject @"unprocessableEntity" { error: "a post needs a title" }
+        , titleTooLong: \_ -> reject @"unprocessableEntity" { error: "a title has at most " <> show longestTitle <> " characters" }
+        }
   respond @"created" post
 
 getPost :: Handler GetPost RestContext
 getPost = handle do
   { path } <- ask
   post <- Posts.findPost (PostId path.id)
-    # catch @"postNotFound" \_ -> reject @"notFound" { error: "no such post" }
+    # handleErrors { postNotFound: \_ -> reject @"notFound" { error: "no such post" } }
   respond @"ok" post
 
 liveness :: Handler Liveness RestContext
@@ -136,6 +123,6 @@ liveness = handle (respond @"ok" { status: "alive" })
 readiness :: Handler Readiness RestContext
 readiness = handle do
   { database } <- ask
-  databaseAnswers <- SQL.ping database # liftIO <#> isRight
+  databaseAnswers <- SQL.ping database # mog <#> isRight
   if databaseAnswers then respond @"ok" { status: "ready" }
   else reject @"serviceUnavailable" { error: "the database doesn't answer" }

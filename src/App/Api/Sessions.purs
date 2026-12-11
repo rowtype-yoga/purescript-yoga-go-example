@@ -3,24 +3,21 @@
 module App.Api.Sessions
   ( Sessions
   , Claims
+  , SESSIONS
   , sessionsLayer
   , sessionsSignedWith
   , signedInUser
   , audience
   ) where
 
-import Prelude
+import Mog.Prelude
 
-import App.Config (Config)
+import App.Config (CONFIG)
 import App.Users.Types (User, UserId)
-import Data.Maybe (Maybe(..))
 import Data.Time.Duration (Minutes(..))
-import Effect (Effect)
 import Go.Crypto.HMAC (hmacKey)
 import Go.Bytes as Bytes
 import Go.JWT (Keys, Token, VerificationKey(..), Verified, hs256, keys, signJWT, verifiedClaims)
-import Mog (ask)
-import Mog.Layer (MogLayer, layer)
 
 -- | What a session token says: whose it is.
 type Claims = { sub :: UserId }
@@ -30,7 +27,9 @@ type Sessions =
   , verifier :: Keys
   }
 
-sessionsLayer :: MogLayer (config :: Config) () (sessions :: Sessions)
+type SESSIONS r = (sessions :: Sessions | r)
+
+sessionsLayer :: MogLayer (CONFIG + ()) () (SESSIONS + ())
 sessionsLayer = layer do
   { config } <- ask
   pure { sessions: sessionsSignedWith config.auth }
